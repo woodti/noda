@@ -14,8 +14,8 @@ public enum MindMapLayoutEngine {
 
     public static func createStarterMindMap(
         at rootCenter: Point2D,
-        rootTitle: String = "核心主题",
-        branches: [String] = ["核心目标", "技术方案", "落地计划"],
+        rootTitle: String = L10n.t("核心主题"),
+        branches: [String] = [L10n.t("核心目标"), L10n.t("技术方案"), L10n.t("落地计划")],
         layoutStyle: MindMapLayoutStyle = .balanced,
         renderStyle: RenderStyle = .sketchy,
         baseZIndex: Int = 1
@@ -115,7 +115,7 @@ public enum MindMapLayoutEngine {
     }
 
     public static func recommendedSize(for text: String, level: Int) -> Size2D {
-        let lines = text.isEmpty ? ["节点"] : text.components(separatedBy: "\n")
+        let lines = text.isEmpty ? [L10n.t("节点")] : text.components(separatedBy: "\n")
         let maxChars = lines.map { line -> Double in
             line.reduce(0.0) { acc, ch in acc + (ch.isASCII ? 0.62 : 1.15) }
         }.max() ?? 4.0

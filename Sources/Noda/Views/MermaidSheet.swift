@@ -12,10 +12,10 @@ struct MermaidSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Mermaid 双向工作室", systemImage: "chevron.left.forwardslash.chevron.right")
+                Label(L10n.t("Mermaid 双向工作室"), systemImage: "chevron.left.forwardslash.chevron.right")
                     .font(.system(size: 16, weight: .semibold))
                 Spacer()
-                Button("从当前画布导出") {
+                Button(L10n.t("从当前画布导出")) {
                     mermaidSource = MermaidEngine.export(document: store.document)
                     updateStats()
                 }
@@ -24,9 +24,9 @@ struct MermaidSheet: View {
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(mermaidSource, forType: .string)
-                    store.statusMessage = "已复制 Mermaid 代码"
+                    store.statusMessage = L10n.t("已复制 Mermaid 代码")
                 } label: {
-                    Label("复制", systemImage: "doc.on.doc")
+                    Label(L10n.t("复制"), systemImage: "doc.on.doc")
                 }
                 .controlSize(.small)
 
@@ -40,7 +40,7 @@ struct MermaidSheet: View {
                 .buttonStyle(.plain)
             }
 
-            Text("支持 flowchart / graph (TD, LR, RL, BT)、subgraph 分组、矩形/圆角/菱形判断/圆柱数据库/圆形节点及带标签连线。")
+            Text(L10n.t("支持 flowchart / graph (TD, LR, RL, BT)、subgraph 分组、矩形/圆角/菱形判断/圆柱数据库/圆形节点及带标签连线。"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -58,9 +58,9 @@ struct MermaidSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Toggle("替换当前画布", isOn: $replaceCanvas)
+                Toggle(L10n.t("替换当前画布"), isOn: $replaceCanvas)
                     .font(.caption)
-                Button("解析并自动排版上画板") {
+                Button(L10n.t("解析并自动排版上画板")) {
                     let origin: Point2D
                     if replaceCanvas || store.document.elements.isEmpty {
                         origin = Point2D(x: 80, y: 80)
@@ -78,7 +78,7 @@ struct MermaidSheet: View {
                     )
                     if !elements.isEmpty {
                         store.addElements(elements, replaceExisting: replaceCanvas)
-                        store.statusMessage = "已从 Mermaid 生成 \(elements.count) 个元素"
+                        store.statusMessage = L10n.f("已从 Mermaid 生成 %d 个元素", elements.count)
                         dismiss()
                     }
                 }
@@ -95,6 +95,6 @@ struct MermaidSheet: View {
 
     private func updateStats() {
         let parsed = MermaidEngine.parse(mermaidSource)
-        previewStats = "识别到 \(parsed.nodes.count) 个节点 · \(parsed.edges.count) 条连线 · \(parsed.subgraphs.count) 个分组 (\(parsed.direction.rawValue))"
+        previewStats = L10n.f("识别到 %d 个节点 · %d 条连线 · %d 个分组 (%@)", parsed.nodes.count, parsed.edges.count, parsed.subgraphs.count, parsed.direction.rawValue)
     }
 }

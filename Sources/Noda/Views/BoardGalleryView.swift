@@ -10,6 +10,7 @@ struct BoardGalleryView: View {
         case title = "名称"
         case elements = "元素数量"
         var id: String { rawValue }
+        var title: String { L10n.t(rawValue) }
     }
 
     @State private var searchText: String = ""
@@ -74,18 +75,18 @@ struct BoardGalleryView: View {
     }
 
     private var headerTitle: String {
-        if store.showPinnedOnly { return "已置顶画板" }
-        guard let folder = store.selectedFolderFilter else { return "全部画板" }
-        return folder.isEmpty ? "未分组画板" : folder
+        if store.showPinnedOnly { return L10n.t("已置顶画板") }
+        guard let folder = store.selectedFolderFilter else { return L10n.t("全部画板") }
+        return folder.isEmpty ? L10n.t("未分组画板") : folder
     }
 
     var body: some View {
         NavigationSplitView {
             // Native macOS 26 Floating Liquid Glass Sidebar
             List {
-                Section("画板库") {
+                Section(L10n.t("画板库")) {
                     smartRow(
-                        title: "全部画板",
+                        title: L10n.t("全部画板"),
                         icon: "square.grid.2x2",
                         count: store.boards.count,
                         selected: !store.showPinnedOnly && store.selectedFolderFilter == nil
@@ -95,7 +96,7 @@ struct BoardGalleryView: View {
                     }
 
                     smartRow(
-                        title: "已置顶",
+                        title: L10n.t("已置顶"),
                         icon: "pin.fill",
                         count: store.boards.filter(\.isPinned).count,
                         selected: store.showPinnedOnly
@@ -105,7 +106,7 @@ struct BoardGalleryView: View {
                     }
 
                     smartRow(
-                        title: "未分组",
+                        title: L10n.t("未分组"),
                         icon: "tray",
                         count: store.boards.filter { $0.folderPath.isEmpty }.count,
                         selected: !store.showPinnedOnly && store.selectedFolderFilter == ""
@@ -117,7 +118,7 @@ struct BoardGalleryView: View {
 
                 Section {
                     if store.folders.isEmpty {
-                        Text("点击右侧按钮新建文件夹来分类整理画板")
+                        Text(L10n.t("点击右侧按钮新建文件夹来分类整理画板"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 4)
@@ -128,7 +129,7 @@ struct BoardGalleryView: View {
                     }
                 } header: {
                     HStack {
-                        Text("文件夹")
+                        Text(L10n.t("文件夹"))
                         Spacer()
                         Button {
                             newFolderParentPath = ""
@@ -140,14 +141,14 @@ struct BoardGalleryView: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.trailing, 6)
-                        .help("新建文件夹")
+                        .help(L10n.t("新建文件夹"))
                     }
                 }
             }
             .listStyle(.sidebar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack {
-                    Text("诺达画板")
+                    Text(L10n.t("诺达画板"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -161,13 +162,13 @@ struct BoardGalleryView: View {
                     Button {
                         NSWorkspace.shared.open(store.workspace.rootURL)
                     } label: {
-                        Label("打开本地文件夹", systemImage: "folder")
+                        Label(L10n.t("打开本地文件夹"), systemImage: "folder")
                             .font(.system(size: 11.5))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(store.boards.count) 个画板")
+                    Text(L10n.f("%d 个画板", store.boards.count))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -180,13 +181,13 @@ struct BoardGalleryView: View {
             Group {
                 if visibleBoards.isEmpty {
                     ContentUnavailableView {
-                        Label("此分类下暂无画板", systemImage: "rectangle.on.rectangle.angled")
+                        Label(L10n.t("此分类下暂无画板"), systemImage: "rectangle.on.rectangle.angled")
                     } description: {
-                        Text("点击「新建画板」开始创作，或导入本地 `.noda` / `.excalidraw` 文件。")
+                        Text(L10n.t("点击「新建画板」开始创作，或导入本地 `.noda` / `.excalidraw` 文件。"))
                     } actions: {
-                        Button("新建画板") {
+                        Button(L10n.t("新建画板")) {
                             store.createNewBoard(
-                                title: "画板 \(store.boards.count + 1)",
+                                title: L10n.f("画板 %d", store.boards.count + 1),
                                 inFolder: store.selectedFolderFilter ?? ""
                             )
                         }
@@ -221,25 +222,25 @@ struct BoardGalleryView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .alert("新建文件夹", isPresented: $isCreatingFolder) {
-            TextField("例如：系统架构 / 产品方案", text: $newFolderName)
-            Button("取消", role: .cancel) {}
-            Button("创建") {
+        .alert(L10n.t("新建文件夹"), isPresented: $isCreatingFolder) {
+            TextField(L10n.t("例如：系统架构 / 产品方案"), text: $newFolderName)
+            Button(L10n.t("取消"), role: .cancel) {}
+            Button(L10n.t("创建")) {
                 let clean = newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !clean.isEmpty {
                     store.createFolder(name: clean, parentPath: newFolderParentPath)
                 }
             }
         } message: {
-            Text(newFolderParentPath.isEmpty ? "将在 ~/Documents/Noda 下创建真实本地文件夹" : "将在「\(newFolderParentPath)」下创建子文件夹")
+            Text(newFolderParentPath.isEmpty ? L10n.t("将在 ~/Documents/Noda 下创建真实本地文件夹") : L10n.f("将在「%@」下创建子文件夹", newFolderParentPath))
         }
-        .alert("重命名文件夹", isPresented: Binding(
+        .alert(L10n.t("重命名文件夹"), isPresented: Binding(
             get: { renamingFolder != nil },
             set: { if !$0 { renamingFolder = nil } }
         )) {
-            TextField("新名称", text: $renameFolderDraft)
-            Button("取消", role: .cancel) { renamingFolder = nil }
-            Button("确定") {
+            TextField(L10n.t("新名称"), text: $renameFolderDraft)
+            Button(L10n.t("取消"), role: .cancel) { renamingFolder = nil }
+            Button(L10n.t("确定")) {
                 if let folder = renamingFolder {
                     store.renameFolder(folder, to: renameFolderDraft)
                 }
@@ -262,7 +263,7 @@ struct BoardGalleryView: View {
                         store.isGalleryVisible = false
                     }
                 } label: {
-                    Label("返回画布", systemImage: "chevron.left")
+                    Label(L10n.t("返回画布"), systemImage: "chevron.left")
                         .font(.system(size: 12.5, weight: .medium))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
@@ -281,11 +282,11 @@ struct BoardGalleryView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("全文搜索画板、节点、导图、表格（支持拼音）…", text: $searchText)
+                    TextField(L10n.t("全文搜索画板、节点、导图、表格（支持拼音）…"), text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
                         .focused($isSearchFocused)
-                        .frame(width: 232)
+                        .frame(minWidth: 190, maxWidth: 240)
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -301,24 +302,25 @@ struct BoardGalleryView: View {
                 .glassEffectID("gallery-search", in: galleryGlassNS)
 
                 HStack(spacing: 8) {
-                    Picker("排序", selection: $sortOption) {
+                    Picker(L10n.t("排序"), selection: $sortOption) {
                         ForEach(SortOption.allCases) { opt in
-                            Text(opt.rawValue).tag(opt)
+                            Text(opt.title).tag(opt)
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 96)
+                    .frame(minWidth: 108)
+                    .fixedSize()
 
                     Divider().frame(height: 14)
 
                     Button {
                         FileIOHelper.openBoard(into: store)
                     } label: {
-                        Label("导入", systemImage: "square.and.arrow.down")
+                        Label(L10n.t("导入"), systemImage: "square.and.arrow.down")
                             .font(.system(size: 12, weight: .medium))
                     }
                     .buttonStyle(.plain)
-                    .help("打开或导入 .noda / .excalidraw")
+                    .help(L10n.t("打开或导入 .noda / .excalidraw"))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -327,11 +329,11 @@ struct BoardGalleryView: View {
 
                 Button {
                     store.createNewBoard(
-                        title: "画板 \(store.boards.count + 1)",
+                        title: L10n.f("画板 %d", store.boards.count + 1),
                         inFolder: store.selectedFolderFilter ?? ""
                     )
                 } label: {
-                    Label("新建画板", systemImage: "plus")
+                    Label(L10n.t("新建画板"), systemImage: "plus")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -405,23 +407,23 @@ struct BoardGalleryView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button("在此文件夹新建画板") {
-                        store.createNewBoard(title: "未命名画板", inFolder: folder.relativePath)
+                    Button(L10n.t("在此文件夹新建画板")) {
+                        store.createNewBoard(title: L10n.t("未命名画板"), inFolder: folder.relativePath)
                     }
-                    Button("新建子文件夹…") {
+                    Button(L10n.t("新建子文件夹…")) {
                         newFolderParentPath = folder.relativePath
                         newFolderName = ""
                         isCreatingFolder = true
                     }
-                    Button("重命名…") {
+                    Button(L10n.t("重命名…")) {
                         renameFolderDraft = folder.name
                         renamingFolder = folder
                     }
-                    Button("在 Finder 中显示") {
+                    Button(L10n.t("在 Finder 中显示")) {
                         NSWorkspace.shared.activateFileViewerSelecting([folder.url])
                     }
                     Divider()
-                    Button("删除文件夹", role: .destructive) {
+                    Button(L10n.t("删除文件夹"), role: .destructive) {
                         store.deleteFolder(folder)
                     }
                 }
@@ -475,7 +477,7 @@ private struct GalleryBoardCard: View {
                             .background(Color.accentColor, in: Circle())
                     }
                     if isCurrent {
-                        Text("当前")
+                        Text(L10n.t("当前"))
                             .font(.system(size: 9.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
@@ -515,7 +517,7 @@ private struct GalleryBoardCard: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     } else {
-                        Text("\(summary.pageCount) 页 · \(summary.elementCount) 元素")
+                        Text(L10n.f("%d 页 · %d 元素", summary.pageCount, summary.elementCount))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -547,17 +549,17 @@ private struct GalleryBoardCard: View {
             }
         }
         .contextMenu {
-            Button("打开画板") {
+            Button(L10n.t("打开画板")) {
                 store.openBoard(at: summary.url)
             }
-            Button(summary.isPinned ? "取消置顶" : "置顶画板") {
+            Button(summary.isPinned ? L10n.t("取消置顶") : L10n.t("置顶画板")) {
                 store.togglePinBoard(summary)
             }
-            Button("创建副本") {
+            Button(L10n.t("创建副本")) {
                 store.duplicateBoard(summary)
             }
-            Menu("移动到文件夹") {
-                Button("根目录（未分组）") {
+            Menu(L10n.t("移动到文件夹")) {
+                Button(L10n.t("根目录（未分组）")) {
                     store.moveBoard(summary, toFolder: "")
                 }
                 if !allFolders.isEmpty {
@@ -569,11 +571,11 @@ private struct GalleryBoardCard: View {
                     }
                 }
             }
-            Button("在 Finder 中显示") {
+            Button(L10n.t("在 Finder 中显示")) {
                 NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             }
             Divider()
-            Button("删除画板", role: .destructive) {
+            Button(L10n.t("删除画板"), role: .destructive) {
                 store.deleteBoard(summary)
             }
         }

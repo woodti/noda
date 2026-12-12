@@ -39,14 +39,18 @@ final class NodaAppDelegate: NSObject, NSApplicationDelegate {
 struct NodaApp: App {
     @NSApplicationDelegateAdaptor(NodaAppDelegate.self) private var appDelegate
     @State private var store = BoardStore()
+    @State private var langManager = LocalizationManager.shared
 
     private var isEditingTextField: Bool {
         NSApp.keyWindow?.firstResponder is NSTextView || NSApp.keyWindow?.firstResponder is NSText
     }
 
     var body: some Scene {
+        let _ = langManager.revision
         WindowGroup {
             ContentView(store: store)
+                .id(langManager.resolvedLanguage)
+                .environment(\.locale, Locale(identifier: langManager.resolvedLanguage.rawValue))
                 .onAppear {
                     appDelegate.onOpenURLs = { urls in
                         openSupportedFiles(urls)
@@ -73,68 +77,68 @@ struct NodaApp: App {
         .defaultSize(width: 1380, height: 860)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("检查更新…") {
+                Button(L10n.t("检查更新…")) {
                     checkForUpdatesInteractively()
                 }
             }
 
             CommandGroup(replacing: .newItem) {
-                Button("画廊与文件夹总览") {
+                Button(L10n.t("画廊与文件夹总览")) {
                     store.isGalleryVisible.toggle()
                 }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
 
                 Divider()
 
-                Button("新建画板") {
-                    store.createNewBoard(title: "画板 \(store.boards.count + 1)")
+                Button(L10n.t("新建画板")) {
+                    store.createNewBoard(title: L10n.f("画板 %d", store.boards.count + 1))
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
-                Button("新建分页") {
+                Button(L10n.t("新建分页")) {
                     store.addPage()
                 }
                 .keyboardShortcut("t", modifiers: .command)
 
-                Button("打开 / 导入 .excalidraw…") {
+                Button(L10n.t("打开 / 导入 .excalidraw…")) {
                     FileIOHelper.openBoard(into: store)
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
                 Divider()
 
-                Button("保存") {
+                Button(L10n.t("保存")) {
                     store.saveCurrentBoard()
                 }
                 .keyboardShortcut("s", modifiers: .command)
 
-                Button("另存为 .noda…") {
+                Button(L10n.t("另存为 .noda…")) {
                     FileIOHelper.saveAs(store: store)
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
 
                 Divider()
 
-                Menu("导出") {
-                    Button("高清 PNG (2×)…") {
+                Menu(L10n.t("导出")) {
+                    Button(L10n.t("高清 PNG (2×)…")) {
                         FileIOHelper.exportPNG(document: store.document, store: store)
                     }
-                    Button("复制 2× PNG 到剪贴板") {
+                    Button(L10n.t("复制 2× PNG 到剪贴板")) {
                         store.copyCanvasAsPNG()
                     }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
 
-                    Button("矢量 SVG…") {
+                    Button(L10n.t("矢量 SVG…")) {
                         FileIOHelper.exportSVG(document: store.document, store: store)
                     }
-                    Button("Excalidraw (.excalidraw)…") {
+                    Button(L10n.t("Excalidraw (.excalidraw)…")) {
                         FileIOHelper.exportExcalidraw(document: store.document, store: store)
                     }
                 }
             }
 
             CommandGroup(replacing: .undoRedo) {
-                Button(store.undoActionName.map { "撤销 \($0)" } ?? "撤销") {
+                Button(store.undoActionName.map { L10n.f("撤销 %@", $0) } ?? L10n.t("撤销")) {
                     if isEditingTextField {
                         NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
                     } else {
@@ -144,7 +148,7 @@ struct NodaApp: App {
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(!isEditingTextField && !store.canUndo)
 
-                Button(store.redoActionName.map { "重做 \($0)" } ?? "重做") {
+                Button(store.redoActionName.map { L10n.f("重做 %@", $0) } ?? L10n.t("重做")) {
                     if isEditingTextField {
                         NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
                     } else {
@@ -156,7 +160,7 @@ struct NodaApp: App {
             }
 
             CommandGroup(replacing: .pasteboard) {
-                Button("剪切") {
+                Button(L10n.t("剪切")) {
                     if isEditingTextField {
                         NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
                     } else {
@@ -166,7 +170,7 @@ struct NodaApp: App {
                 }
                 .keyboardShortcut("x", modifiers: .command)
 
-                Button("复制") {
+                Button(L10n.t("复制")) {
                     if isEditingTextField {
                         NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
                     } else {
@@ -175,7 +179,7 @@ struct NodaApp: App {
                 }
                 .keyboardShortcut("c", modifiers: .command)
 
-                Button("粘贴") {
+                Button(L10n.t("粘贴")) {
                     if isEditingTextField {
                         NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
                     } else {
@@ -184,14 +188,14 @@ struct NodaApp: App {
                 }
                 .keyboardShortcut("v", modifiers: .command)
 
-                Button("拷贝副本") {
+                Button(L10n.t("拷贝副本")) {
                     guard !isEditingTextField else { return }
                     store.duplicateSelectedElements()
                 }
                 .keyboardShortcut("d", modifiers: .command)
                 .disabled(isEditingTextField || store.selectedIDs.isEmpty)
 
-                Button("全选") {
+                Button(L10n.t("全选")) {
                     if isEditingTextField {
                         NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
                     } else {
@@ -202,21 +206,21 @@ struct NodaApp: App {
 
                 Divider()
 
-                Button("组合元素") {
+                Button(L10n.t("组合元素")) {
                     guard !isEditingTextField else { return }
                     store.groupSelectedElements()
                 }
                 .keyboardShortcut("g", modifiers: .command)
                 .disabled(isEditingTextField || store.selectedIDs.count < 2)
 
-                Button("取消组合") {
+                Button(L10n.t("取消组合")) {
                     guard !isEditingTextField else { return }
                     store.ungroupSelectedElements()
                 }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(isEditingTextField || store.selectedIDs.isEmpty)
 
-                Button("锁定 / 解锁选中元素") {
+                Button(L10n.t("锁定 / 解锁选中元素")) {
                     guard !isEditingTextField else { return }
                     store.toggleLockSelectedElements()
                 }
@@ -225,7 +229,7 @@ struct NodaApp: App {
 
                 Divider()
 
-                Button("搜索画板与节点") {
+                Button(L10n.t("搜索画板与节点")) {
                     if store.isGalleryVisible {
                         store.galleryFocusSearchToken &+= 1
                     } else {
@@ -236,54 +240,54 @@ struct NodaApp: App {
                 }
                 .keyboardShortcut("f", modifiers: .command)
 
-                Button("命令面板") {
+                Button(L10n.t("命令面板")) {
                     store.isCommandPaletteVisible.toggle()
                 }
                 .keyboardShortcut("k", modifiers: .command)
             }
 
-            CommandMenu("画布") {
-                Button("插入文本框") {
+            CommandMenu(L10n.t("画布")) {
+                Button(L10n.t("插入文本框")) {
                     store.insertTextBox()
                 }
-                Button("插入思维导图") {
+                Button(L10n.t("插入思维导图")) {
                     _ = store.insertMindMap()
                 }
-                Button("插入数据表格") {
+                Button(L10n.t("插入数据表格")) {
                     _ = store.insertTable()
                 }
                 Divider()
-                Button("文字加粗") {
+                Button(L10n.t("文字加粗")) {
                     store.toggleSelectedBold()
                 }
                 .keyboardShortcut("b", modifiers: .command)
 
-                Button("增大字号") {
+                Button(L10n.t("增大字号")) {
                     store.adjustSelectedFontSize(by: 2)
                 }
                 .keyboardShortcut("=", modifiers: [.command, .shift])
 
-                Button("减小字号") {
+                Button(L10n.t("减小字号")) {
                     store.adjustSelectedFontSize(by: -2)
                 }
                 .keyboardShortcut("-", modifiers: [.command, .shift])
 
                 Divider()
-                Button("切换手绘风格 (Sketchy)") {
+                Button(L10n.t("切换手绘风格 (Sketchy)")) {
                     store.setRenderStyle(.sketchy)
                 }
-                Button("切换精准架构风 (Architectural)") {
+                Button(L10n.t("切换精准架构风 (Architectural)")) {
                     store.setRenderStyle(.architectural)
                 }
                 Divider()
-                Menu("画布背景主题") {
+                Menu(L10n.t("画布背景主题")) {
                     ForEach(CanvasThemePreset.allCases.filter { $0 != .custom }) { preset in
                         Button(preset.chineseName) {
                             store.setThemePreset(preset)
                         }
                     }
                 }
-                Menu("底纹图案") {
+                Menu(L10n.t("底纹图案")) {
                     ForEach(CanvasBackground.allCases) { bg in
                         Button(bg.chineseName) {
                             store.document.background = bg
@@ -292,67 +296,63 @@ struct NodaApp: App {
                         }
                     }
                 }
-                Button("一键整齐自动排版") {
+                Button(L10n.t("一键整齐自动排版")) {
                     store.autoLayoutCurrentPage()
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
 
                 Divider()
-                Button("放大") { store.zoom(by: 1.2) }
+                Button(L10n.t("放大")) { store.zoom(by: 1.2) }
                     .keyboardShortcut("=", modifiers: .command)
-                Button("缩小") { store.zoom(by: 0.82) }
+                Button(L10n.t("缩小")) { store.zoom(by: 0.82) }
                     .keyboardShortcut("-", modifiers: .command)
-                Button("重置缩放 (100%)") { store.resetZoom() }
+                Button(L10n.t("重置缩放 (100%)")) { store.resetZoom() }
                     .keyboardShortcut("0", modifiers: .command)
-                Button("适配全部内容") { store.zoomToFit() }
+                Button(L10n.t("适配全部内容")) { store.zoomToFit() }
                     .keyboardShortcut("1", modifiers: .command)
             }
 
             CommandMenu("AI & Skills") {
-                Button("AI & Skills 架构工作室…") {
+                Button(L10n.t("AI & Skills 架构工作室…")) {
                     store.isAISheetVisible = true
                 }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
 
-                Button("Mermaid 双向工作室…") {
+                Button(L10n.t("Mermaid 双向工作室…")) {
                     store.isMermaidSheetVisible = true
                 }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
 
                 Divider()
 
-                Button("AI 总结当前画布为便签") {
+                Button(L10n.t("AI 总结当前画布为便签")) {
                     store.aiExplainBoardToStickyNote()
                 }
 
-                Button("AI 拆解选中节点") {
+                Button(L10n.t("AI 拆解选中节点")) {
                     store.aiExpandSelectedNode()
                 }
 
                 Divider()
 
-                Button("复制画布 AI 语义图谱 JSON") {
+                Button(L10n.t("复制画布 AI 语义图谱 JSON")) {
                     store.copySemanticJSONSnapshot()
                 }
             }
 
             CommandGroup(replacing: .help) {
-                Button("诺达画板使用手册") {
-                    if let url = URL(string: "https://woodui.com/noda/docs/") {
-                        NSWorkspace.shared.open(url)
-                    }
+                Button(L10n.t("诺达画板使用手册")) {
+                    NSWorkspace.shared.open(langManager.userGuideURL)
                 }
                 .keyboardShortcut("?", modifiers: .command)
 
-                Button("访问官方网站") {
-                    if let url = URL(string: "https://woodui.com/noda/") {
-                        NSWorkspace.shared.open(url)
-                    }
+                Button(L10n.t("访问官方网站")) {
+                    NSWorkspace.shared.open(langManager.websiteURL)
                 }
 
                 Divider()
 
-                Button("提交问题与反馈") {
+                Button(L10n.t("提交问题与反馈")) {
                     if let url = URL(string: "https://github.com/woodti/noda/issues") {
                         NSWorkspace.shared.open(url)
                     }
@@ -378,7 +378,7 @@ struct NodaApp: App {
 
     @MainActor
     private func checkForUpdatesInteractively() {
-        store.statusMessage = "正在检查更新…"
+        store.statusMessage = L10n.t("正在检查更新…")
         Task { @MainActor in
             let result = await UpdateChecker.checkLatestRelease()
             store.statusMessage = nil
@@ -386,32 +386,32 @@ struct NodaApp: App {
             switch result {
             case .upToDate(let current):
                 alert.alertStyle = .informational
-                alert.messageText = "已是最新版本"
-                alert.informativeText = "当前使用的诺达画板 v\(current) 已是 GitHub 最新正式版本。"
-                alert.addButton(withTitle: "好")
+                alert.messageText = L10n.t("已是最新版本")
+                alert.informativeText = L10n.f("当前使用的诺达画板 v%@ 已是 GitHub 最新正式版本。", current)
+                alert.addButton(withTitle: L10n.t("好"))
                 alert.runModal()
 
             case .updateAvailable(let latest, let releaseURL, _):
                 alert.alertStyle = .informational
-                alert.messageText = "发现新版本 v\(latest)"
-                alert.informativeText = "当前版本为 v\(UpdateChecker.currentBundleVersion())。\n你可以前往 GitHub Release 下载最新公证版 DMG，或通过 Homebrew 一键升级。"
-                alert.addButton(withTitle: "打开下载页")
-                alert.addButton(withTitle: "复制 brew 升级命令")
-                alert.addButton(withTitle: "稍后")
+                alert.messageText = L10n.f("发现新版本 v%@", latest)
+                alert.informativeText = L10n.f("当前版本为 v%@。\n你可以前往 GitHub Release 下载最新公证版 DMG，或通过 Homebrew 一键升级。", UpdateChecker.currentBundleVersion())
+                alert.addButton(withTitle: L10n.t("打开下载页"))
+                alert.addButton(withTitle: L10n.t("复制 brew 升级命令"))
+                alert.addButton(withTitle: L10n.t("稍后"))
                 let resp = alert.runModal()
                 if resp == .alertFirstButtonReturn {
                     NSWorkspace.shared.open(releaseURL)
                 } else if resp == .alertSecondButtonReturn {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(UpdateChecker.brewUpgradeCommand, forType: .string)
-                    store.statusMessage = "已复制：\(UpdateChecker.brewUpgradeCommand)"
+                    store.statusMessage = L10n.f("已复制：%@", UpdateChecker.brewUpgradeCommand)
                 }
 
             case .failed(let message):
                 alert.alertStyle = .warning
-                alert.messageText = "检查更新失败"
+                alert.messageText = L10n.t("检查更新失败")
                 alert.informativeText = message
-                alert.addButton(withTitle: "好")
+                alert.addButton(withTitle: L10n.t("好"))
                 alert.runModal()
             }
         }

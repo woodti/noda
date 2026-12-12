@@ -12,6 +12,10 @@ public struct ShapeTemplate: Identifiable, Hashable, Sendable {
     public var fillColor: CanvasColor
     public var tags: [String]
 
+    public var localizedName: String { L10n.t(name) }
+    public var localizedCategory: String { L10n.t(category) }
+    public var localizedDefaultText: String { L10n.t(defaultText) }
+
     public func instantiate(at center: Point2D, renderStyle: RenderStyle, zIndex: Int) -> CanvasElement {
         CanvasElement(
             kind: kind,
@@ -21,7 +25,7 @@ public struct ShapeTemplate: Identifiable, Hashable, Sendable {
                 width: size.width,
                 height: size.height
             ),
-            text: defaultText,
+            text: localizedDefaultText,
             fontSize: kind == .stickyNote ? 13 : 15,
             strokeColor: strokeColor,
             fillColor: fillColor,

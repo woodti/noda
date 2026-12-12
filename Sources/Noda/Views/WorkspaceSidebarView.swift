@@ -52,12 +52,12 @@ struct WorkspaceSidebarView: View {
                 skillsTabContent
             }
         }
-        .frame(width: 242)
+        .frame(width: 256)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .alert("新建文件夹", isPresented: $isCreatingFolder) {
-            TextField("文件夹名称", text: $newFolderName)
-            Button("取消", role: .cancel) {}
-            Button("创建") {
+        .alert(L10n.t("新建文件夹"), isPresented: $isCreatingFolder) {
+            TextField(L10n.t("文件夹名称"), text: $newFolderName)
+            Button(L10n.t("取消"), role: .cancel) {}
+            Button(L10n.t("创建")) {
                 let clean = newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !clean.isEmpty {
                     store.createFolder(name: clean)
@@ -77,14 +77,14 @@ struct WorkspaceSidebarView: View {
                         store.isGalleryVisible = true
                     }
                 } label: {
-                    Label("画廊视图", systemImage: "square.grid.2x2")
+                    Label(L10n.t("画廊视图"), systemImage: "square.grid.2x2")
                         .font(.system(size: 11.5, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help("打开画廊与文件夹总览 (⇧⌘O)")
+                .help(L10n.t("打开画廊与文件夹总览 (⇧⌘O)"))
 
                 Button {
                     newFolderName = ""
@@ -96,10 +96,10 @@ struct WorkspaceSidebarView: View {
                         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help("新建文件夹")
+                .help(L10n.t("新建文件夹"))
 
                 Button {
-                    store.createNewBoard(title: "画板 \(store.boards.count + 1)")
+                    store.createNewBoard(title: L10n.f("画板 %d", store.boards.count + 1))
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .semibold))
@@ -107,7 +107,7 @@ struct WorkspaceSidebarView: View {
                         .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help("新建画板 (⌘N)")
+                .help(L10n.t("新建画板 (⌘N)"))
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
@@ -117,7 +117,7 @@ struct WorkspaceSidebarView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                TextField("过滤画板…", text: $filterText)
+                TextField(L10n.t("过滤画板…"), text: $filterText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                 if !filterText.isEmpty {
@@ -139,7 +139,7 @@ struct WorkspaceSidebarView: View {
             if !allFlatFolders.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        folderChip(title: "全部", selected: store.selectedFolderFilter == nil) {
+                        folderChip(title: L10n.t("全部"), selected: store.selectedFolderFilter == nil) {
                             store.selectedFolderFilter = nil
                         }
                         ForEach(allFlatFolders) { f in
@@ -186,7 +186,7 @@ struct WorkspaceSidebarView: View {
                                             Text(summary.folderPath)
                                             Text("·")
                                         }
-                                        Text("\(summary.pageCount)页 · \(summary.elementCount)项")
+                                        Text(L10n.f("%d页 · %d项", summary.pageCount, summary.elementCount))
                                     }
                                     .font(.system(size: 10))
                                     .foregroundStyle(.secondary)
@@ -204,14 +204,14 @@ struct WorkspaceSidebarView: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button(summary.isPinned ? "取消置顶" : "置顶画板") {
+                            Button(summary.isPinned ? L10n.t("取消置顶") : L10n.t("置顶画板")) {
                                 store.togglePinBoard(summary)
                             }
-                            Button("创建副本") {
+                            Button(L10n.t("创建副本")) {
                                 store.duplicateBoard(summary)
                             }
-                            Menu("移动到文件夹") {
-                                Button("根目录（未分组）") {
+                            Menu(L10n.t("移动到文件夹")) {
+                                Button(L10n.t("根目录（未分组）")) {
                                     store.moveBoard(summary, toFolder: "")
                                 }
                                 ForEach(allFlatFolders) { folder in
@@ -220,11 +220,11 @@ struct WorkspaceSidebarView: View {
                                     }
                                 }
                             }
-                            Button("在 Finder 中显示") {
+                            Button(L10n.t("在 Finder 中显示")) {
                                 NSWorkspace.shared.activateFileViewerSelecting([summary.url])
                             }
                             Divider()
-                            Button("删除画板", role: .destructive) {
+                            Button(L10n.t("删除画板"), role: .destructive) {
                                 store.deleteBoard(summary)
                             }
                         }
@@ -240,11 +240,11 @@ struct WorkspaceSidebarView: View {
                 Button {
                     FileIOHelper.openBoard(into: store)
                 } label: {
-                    Label("打开 / 导入", systemImage: "folder")
+                    Label(L10n.t("打开 / 导入"), systemImage: "folder")
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .buttonStyle(.plain)
-                .help("打开 .noda 或导入 .excalidraw")
+                .help(L10n.t("打开 .noda 或导入 .excalidraw"))
 
                 Spacer()
 
@@ -255,7 +255,7 @@ struct WorkspaceSidebarView: View {
                         .font(.system(size: 12))
                 }
                 .buttonStyle(.plain)
-                .help("在 Finder 打开 ~/Documents/Noda")
+                .help(L10n.t("在 Finder 打开 ~/Documents/Noda"))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
@@ -284,7 +284,7 @@ struct WorkspaceSidebarView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("点击组件即可插入到画布中心")
+                Text(L10n.t("点击组件即可插入到画布中心"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 2)
@@ -292,7 +292,7 @@ struct WorkspaceSidebarView: View {
                 ForEach(order, id: \.self) { category in
                     if let items = grouped[category] {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(category)
+                            Text(L10n.t(category))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
 
@@ -307,9 +307,10 @@ struct WorkspaceSidebarView: View {
                                                 .font(.system(size: 15, weight: .medium))
                                                 .foregroundStyle(Color(red: sc.r, green: sc.g, blue: sc.b))
                                                 .frame(height: 20)
-                                            Text(tpl.name)
+                                            Text(tpl.localizedName)
                                                 .font(.system(size: 10.5, weight: .medium))
                                                 .lineLimit(1)
+                                                .minimumScaleFactor(0.8)
                                         }
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 8)
@@ -336,14 +337,14 @@ struct WorkspaceSidebarView: View {
     private var skillsTabContent: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("已启用 \(store.activeSkillIDs.count) 个 Skills")
+                Text(L10n.f("已启用 %d 个 Skills", store.activeSkillIDs.count))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button {
                     store.isAISheetVisible = true
                 } label: {
-                    Label("管理 / 提示词", systemImage: "slider.horizontal.3")
+                    Label(L10n.t("管理 / 提示词"), systemImage: "slider.horizontal.3")
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.plain)
@@ -372,11 +373,11 @@ struct WorkspaceSidebarView: View {
                                     Image(systemName: skill.icon)
                                         .font(.system(size: 11))
                                         .foregroundStyle(enabled ? Color.accentColor : Color.secondary)
-                                    Text(skill.name)
+                                    Text(skill.localizedName)
                                         .font(.system(size: 12, weight: .semibold))
                                         .lineLimit(1)
                                 }
-                                Text(skill.summary)
+                                Text(skill.localizedSummary)
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -407,7 +408,7 @@ struct WorkspaceSidebarView: View {
                 Button {
                     importSkillFromDisk()
                 } label: {
-                    Label("导入 SKILL.md", systemImage: "square.and.arrow.down")
+                    Label(L10n.t("导入 SKILL.md"), systemImage: "square.and.arrow.down")
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.plain)
@@ -417,7 +418,7 @@ struct WorkspaceSidebarView: View {
                 Button {
                     store.isAISheetVisible = true
                 } label: {
-                    Label("AI 工作室", systemImage: "sparkles")
+                    Label(L10n.t("AI 工作室"), systemImage: "sparkles")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                 }
@@ -430,7 +431,7 @@ struct WorkspaceSidebarView: View {
 
     private func importSkillFromDisk() {
         let panel = NSOpenPanel()
-        panel.title = "选择 SKILL.md 或 Markdown 技能文件"
+        panel.title = L10n.t("选择 SKILL.md 或 Markdown 技能文件")
         panel.allowedContentTypes = [.plainText, UTType(filenameExtension: "md") ?? .plainText]
         panel.allowsMultipleSelection = true
         if panel.runModal() == .OK {

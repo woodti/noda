@@ -57,7 +57,7 @@ public enum UpdateChecker {
         releaseNotes: String = ""
     ) -> UpdateCheckResult {
         guard let current = AppVersion(currentVersion), let latest = AppVersion(latestTag) else {
-            return .failed("版本号解析失败（当前 \(currentVersion)，远端 \(latestTag)）")
+            return .failed(L10n.f("版本号解析失败（当前 %@，远端 %@）", currentVersion, latestTag))
         }
         if latest > current {
             return .updateAvailable(
@@ -74,7 +74,7 @@ public enum UpdateChecker {
         repo: String = defaultRepo
     ) async -> UpdateCheckResult {
         guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else {
-            return .failed("无效的检查更新地址")
+            return .failed(L10n.t("无效的检查更新地址"))
         }
 
         var request = URLRequest(url: url)
@@ -91,13 +91,13 @@ public enum UpdateChecker {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                return .failed("未收到有效 HTTP 响应")
+                return .failed(L10n.t("未收到有效 HTTP 响应"))
             }
             guard (200...299).contains(http.statusCode) else {
                 if http.statusCode == 403 {
-                    return .failed("GitHub API 请求频率受限，请稍后再试")
+                    return .failed(L10n.t("GitHub API 请求频率受限，请稍后再试"))
                 }
-                return .failed("检查更新失败（HTTP \(http.statusCode)）")
+                return .failed(L10n.f("检查更新失败（HTTP %d）", http.statusCode))
             }
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             let fallbackURL = URL(string: "https://github.com/\(repo)/releases/latest")!
@@ -109,7 +109,7 @@ public enum UpdateChecker {
                 releaseNotes: release.body ?? ""
             )
         } catch {
-            return .failed("网络请求失败：\(error.localizedDescription)")
+            return .failed(L10n.f("网络请求失败：%@", error.localizedDescription))
         }
     }
 }

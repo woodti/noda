@@ -863,4 +863,56 @@ struct NodaCoreTests {
         #expect(updatedArrow?.endBinding?.elementID == boxB.id)
         #expect(updatedArrow?.points.last?.x == 300)
     }
+
+    @Test("Multi-language localization engine resolves system locales and guarantees 100% key and format-specifier parity across all 7 target languages")
+    func multiLanguageLocalizationParity() throws {
+        // 1. System locale resolution (including Traditional vs Simplified Chinese and English fallback)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["zh-Hans-CN"]) == .zhHans)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["zh-Hant-TW"]) == .zhHant)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["zh-HK"]) == .zhHant)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["en-US"]) == .en)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["ja-JP"]) == .ja)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["ko-KR"]) == .ko)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["es-MX"]) == .es)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["de-DE"]) == .de)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["fr-FR"]) == .fr)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: ["it-IT"]) == .en)
+        #expect(AppLanguage.resolveSystemLanguage(preferred: []) == .en)
+
+        // 2. Spot-check translations across all 8 languages
+        #expect(L10n.t("新建画板", language: .zhHans) == "新建画板")
+        #expect(L10n.t("新建画板", language: .zhHant) == "新增畫板")
+        #expect(L10n.t("新建画板", language: .en) == "New Board")
+        #expect(L10n.t("新建画板", language: .ja) == "新規ボード")
+        #expect(L10n.t("新建画板", language: .ko) == "새 보드")
+        #expect(L10n.t("新建画板", language: .es) == "Nueva pizarra")
+        #expect(L10n.t("新建画板", language: .de) == "Neues Board")
+        #expect(L10n.t("新建画板", language: .fr) == "Nouveau tableau")
+
+        // 3. 100% key coverage & format-specifier parity across all 7 compiled translation tables
+        let enTable = L10n.table(for: .en)
+        #expect(enTable.count >= 650)
+
+        let specRegex = try NSRegularExpression(pattern: #"%(\d+\$)?[@dDuUxXoOfeEgGcCsSp]"#)
+        func extractSpecs(_ text: String) -> [String] {
+            let range = NSRange(text.startIndex..., in: text)
+            return specRegex.matches(in: text, range: range).compactMap { m in
+                Range(m.range, in: text).map { String(text[$0]) }
+            }
+        }
+
+        let targetLanguages: [AppLanguage] = [.en, .zhHant, .ja, .ko, .es, .de, .fr]
+        for lang in targetLanguages {
+            let table = L10n.table(for: lang)
+            #expect(table.count == enTable.count, "Table count mismatch for \(lang.rawValue)")
+            for key in enTable.keys {
+                let translated = try #require(table[key], "Missing key \(key) in \(lang.rawValue)")
+                #expect(!translated.isEmpty, "Empty translation for \(key) in \(lang.rawValue)")
+                #expect(
+                    extractSpecs(key) == extractSpecs(translated),
+                    "Format specifier mismatch in \(lang.rawValue) for key '\(key)' -> '\(translated)'"
+                )
+            }
+        }
+    }
 }

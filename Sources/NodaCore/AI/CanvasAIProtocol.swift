@@ -274,7 +274,7 @@ public enum CanvasAIProtocol {
 
         let pageName = document.pages.indices.contains(document.activePageIndex)
             ? document.pages[document.activePageIndex].name
-            : "主画布"
+            : L10n.t("主画布")
 
         let snapshot = BoardSemanticSnapshot(
             boardTitle: document.title,
@@ -292,7 +292,7 @@ public enum CanvasAIProtocol {
     public static func decodePatchBatch(from rawText: String) throws -> CanvasPatchBatch {
         let cleaned = extractJSONBlock(from: rawText)
         guard let data = cleaned.data(using: .utf8) else {
-            throw AIDiagramError.invalidResponse("AI 返回的 Patch JSON 无法读取。")
+            throw AIDiagramError.invalidResponse(L10n.t("AI 返回的 Patch JSON 无法读取。"))
         }
         return try JSONDecoder().decode(CanvasPatchBatch.self, from: data)
     }
@@ -374,12 +374,12 @@ public enum CanvasAIProtocol {
                 if let alias = op.ref { refMap[alias] = el.id }
                 createdIDs.append(el.id)
                 applied += 1
-                logs.append("＋ 新增节点「\(el.text.replacingOccurrences(of: "\n", with: " "))」")
+                logs.append(L10n.f("＋ 新增节点「%@」", el.text.replacingOccurrences(of: "\n", with: " ")))
 
             case "updateNode":
                 guard let id = resolveID(op.target),
                       let idx = document.elements.firstIndex(where: { $0.id == id }) else {
-                    warnings.append("未找到要更新的节点：\(op.target ?? "nil")")
+                    warnings.append(L10n.f("未找到要更新的节点：%@", op.target ?? "nil"))
                     continue
                 }
                 if let txt = op.text { document.elements[idx].text = txt }
@@ -411,11 +411,11 @@ public enum CanvasAIProtocol {
                 }
                 updatedIDs.append(id)
                 applied += 1
-                logs.append("✎ 更新节点「\(document.elements[idx].text.replacingOccurrences(of: "\n", with: " "))」")
+                logs.append(L10n.f("✎ 更新节点「%@」", document.elements[idx].text.replacingOccurrences(of: "\n", with: " ")))
 
             case "deleteNode":
                 guard let id = resolveID(op.target) else {
-                    warnings.append("未找到要删除的节点：\(op.target ?? "nil")")
+                    warnings.append(L10n.f("未找到要删除的节点：%@", op.target ?? "nil"))
                     continue
                 }
                 var removing: Set<UUID> = [id]
@@ -433,14 +433,14 @@ public enum CanvasAIProtocol {
                 }
                 deletedIDs.append(contentsOf: removing)
                 applied += 1
-                logs.append("✕ 删除节点 \(op.target ?? "")")
+                logs.append(L10n.f("✕ 删除节点 %@", op.target ?? ""))
 
             case "connect":
                 guard let srcID = resolveID(op.from),
                       let dstID = resolveID(op.to),
                       let srcEl = document.element(withID: srcID),
                       let dstEl = document.element(withID: dstID) else {
-                    warnings.append("连线失败：找不到端点 \(op.from ?? "?") -> \(op.to ?? "?")")
+                    warnings.append(L10n.f("连线失败：找不到端点 %@ -> %@", op.from ?? "?", op.to ?? "?"))
                     continue
                 }
                 let routing = op.routing.flatMap { ConnectorRouting(rawValue: $0) }
@@ -468,15 +468,15 @@ public enum CanvasAIProtocol {
                 if let alias = op.ref { refMap[alias] = arrow.id }
                 createdIDs.append(arrow.id)
                 applied += 1
-                logs.append("→ 连线 \(srcEl.text.prefix(12)) → \(dstEl.text.prefix(12))")
+                logs.append(L10n.f("→ 连线 %@ → %@", String(srcEl.text.prefix(12)), String(dstEl.text.prefix(12))))
 
             case "createMindMap":
                 let origin = Point2D(x: op.x ?? 420, y: op.y ?? 280)
                 let layout = op.layout.flatMap { MindMapLayoutStyle(rawValue: $0) } ?? .balanced
-                let branches = op.children ?? ["分支一", "分支二", "分支三"]
+                let branches = op.children ?? [L10n.t("分支一"), L10n.t("分支二"), L10n.t("分支三")]
                 let nodes = MindMapLayoutEngine.createStarterMindMap(
                     at: origin,
-                    rootTitle: op.text ?? "核心主题",
+                    rootTitle: op.text ?? L10n.t("核心主题"),
                     branches: branches,
                     layoutStyle: layout,
                     renderStyle: document.renderStyle,
@@ -487,14 +487,14 @@ public enum CanvasAIProtocol {
                 if let alias = op.ref, let root = nodes.first { refMap[alias] = root.id }
                 createdIDs.append(contentsOf: nodes.map(\.id))
                 applied += 1
-                logs.append("＋ 创建思维导图「\(op.text ?? "核心主题")」(\(nodes.count) 节点)")
+                logs.append(L10n.f("＋ 创建思维导图「%@」(%d 节点)", op.text ?? L10n.t("核心主题"), nodes.count))
 
             case "addMindMapChildren":
                 guard let pid = resolveID(op.parent ?? op.target),
                       let parentEl = document.element(withID: pid),
                       parentEl.kind == .mindMapNode,
                       let items = op.children, !items.isEmpty else {
-                    warnings.append("未能追加导图子节点：目标不是有效的导图节点")
+                    warnings.append(L10n.t("未能追加导图子节点：目标不是有效的导图节点"))
                     continue
                 }
                 let rootID = MindMapLayoutEngine.rootID(for: pid, in: document.elements)
@@ -529,7 +529,7 @@ public enum CanvasAIProtocol {
                 MindMapLayoutEngine.layoutTree(rootID: rootID, in: &els)
                 document.elements = els
                 applied += 1
-                logs.append("＋ 为「\(parentEl.text)」追加 \(items.count) 个导图子节点")
+                logs.append(L10n.f("＋ 为「%@」追加 %d 个导图子节点", parentEl.text, items.count))
 
             case "createTable":
                 guard let rows = op.rows, !rows.isEmpty else { continue }
@@ -564,19 +564,19 @@ public enum CanvasAIProtocol {
                 if let alias = op.ref { refMap[alias] = el.id }
                 createdIDs.append(el.id)
                 applied += 1
-                logs.append("＋ 创建表格 (\(tblData.rowCount)×\(tblData.colCount))")
+                logs.append(L10n.f("＋ 创建表格 (%d×%d)", tblData.rowCount, tblData.colCount))
 
             case "updateTableCell":
                 guard let id = resolveID(op.target),
                       let idx = document.elements.firstIndex(where: { $0.id == id && $0.kind == .table }),
                       let r = op.row, let c = op.col, let val = op.value else {
-                    warnings.append("更新单元格失败：参数无效")
+                    warnings.append(L10n.t("更新单元格失败：参数无效"))
                     continue
                 }
                 document.elements[idx].tableData?.setCell(row: r, col: c, value: val)
                 updatedIDs.append(id)
                 applied += 1
-                logs.append("✎ 更新表格单元格 [\(r),\(c)] = \(val)")
+                logs.append(L10n.f("✎ 更新表格单元格 [%d,%d] = %@", r, c, val))
 
             case "groupInFrame":
                 let memberIDs = (op.targets ?? []).compactMap { resolveID($0) }
@@ -604,7 +604,7 @@ public enum CanvasAIProtocol {
                 if let alias = op.ref { refMap[alias] = frame.id }
                 createdIDs.append(frame.id)
                 applied += 1
-                logs.append("＋ 创建分组框「\(frame.text)」")
+                logs.append(L10n.f("＋ 创建分组框「%@」", frame.text))
 
             case "setBoardStyle":
                 if let themeStr = op.theme, let preset = CanvasThemePreset(rawValue: themeStr) {
@@ -620,15 +620,15 @@ public enum CanvasAIProtocol {
                     }
                 }
                 applied += 1
-                logs.append("🎨 调整画布主题/画风")
+                logs.append(L10n.t("🎨 调整画布主题/画风"))
 
             default:
-                warnings.append("未知操作：\(op.op)")
+                warnings.append(L10n.f("未知操作：%@", op.op))
             }
         }
 
         return PatchApplyReport(
-            summary: batch.summary ?? "已完成 \(applied) 项画布操作",
+            summary: batch.summary ?? L10n.f("已完成 %d 项画布操作", applied),
             appliedCount: applied,
             createdIDs: createdIDs,
             updatedIDs: updatedIDs,

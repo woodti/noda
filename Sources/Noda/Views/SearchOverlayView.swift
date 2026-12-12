@@ -14,7 +14,7 @@ struct SearchOverlayView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("搜节点、导图、表格、备注（支持拼音、#标签、@角色）", text: $store.searchQuery)
+                TextField(L10n.t("搜节点、导图、表格、备注（支持拼音、#标签、@角色）"), text: $store.searchQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .focused($isFocused)
@@ -32,14 +32,14 @@ struct SearchOverlayView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(store.searchMatches.isEmpty)
-                    .help("当前页上一个匹配")
+                    .help(L10n.t("当前页上一个匹配"))
 
                     Button { store.focusNextSearchMatch() } label: {
                         Image(systemName: "chevron.down")
                     }
                     .buttonStyle(.plain)
                     .disabled(store.searchMatches.isEmpty)
-                    .help("当前页下一个匹配")
+                    .help(L10n.t("当前页下一个匹配"))
                 }
 
                 Button {
@@ -50,7 +50,7 @@ struct SearchOverlayView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.plain)
-                .help("关闭搜索 (Esc)")
+                .help(L10n.t("关闭搜索 (Esc)"))
             }
 
             // Category filter pills
@@ -73,20 +73,20 @@ struct SearchOverlayView: View {
                     .buttonStyle(.plain)
                 }
                 Spacer()
-                Text("\(store.searchIndex.indexedBoardCount) 画板已索引")
+                Text(L10n.f("%d 画板已索引", store.searchIndex.indexedBoardCount))
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
             }
 
             if store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("提示：支持全拼/首字母（如 swdt 搜思维导图）、空格多词、#标签、@角色")
+                Text(L10n.t("提示：支持全拼/首字母（如 swdt 搜思维导图）、空格多词、#标签、@角色"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
             } else if store.searchHits.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.tertiary)
-                    Text("未找到匹配内容")
+                    Text(L10n.t("未找到匹配内容"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -97,11 +97,11 @@ struct SearchOverlayView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text("本地全部匹配 (\(store.searchHits.count))")
+                                Text(L10n.f("本地全部匹配 (%d)", store.searchHits.count))
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text("↑↓ 选择 · ↵ 跳转")
+                                Text(L10n.t("↑↓ 选择 · ↵ 跳转"))
                                     .font(.system(size: 10))
                                     .foregroundStyle(.tertiary)
                             }
@@ -165,7 +165,7 @@ struct SearchOverlayView: View {
             }
         }
         .padding(12)
-        .frame(width: 400)
+        .frame(width: 430)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onKeyPress(.downArrow) {
             guard !store.searchHits.isEmpty else { return .ignored }

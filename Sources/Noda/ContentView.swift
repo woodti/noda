@@ -52,7 +52,7 @@ struct ContentView: View {
                                         .frame(width: 24, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("画廊与文件夹总览 (⇧⌘O)")
+                                .help(L10n.t("画廊与文件夹总览 (⇧⌘O)"))
 
                                 Button {
                                     withAnimation(.snappy) {
@@ -63,11 +63,11 @@ struct ContentView: View {
                                         .frame(width: 24, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("显示/隐藏侧边栏（画板 / 组件 / Skills）")
+                                .help(L10n.t("显示/隐藏侧边栏（画板 / 组件 / Skills）"))
 
                                 Divider().frame(height: 15)
 
-                                TextField("画板标题", text: Binding(
+                                TextField(L10n.t("画板标题"), text: Binding(
                                     get: { store.document.title },
                                     set: {
                                         store.document.title = $0
@@ -102,7 +102,7 @@ struct ContentView: View {
                                         .frame(width: 25, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("切换画布背景主题与底纹")
+                                .help(L10n.t("切换画布背景主题与底纹"))
                                 .popover(isPresented: $showThemePopover, arrowEdge: .bottom) {
                                     quickThemePopover
                                 }
@@ -114,7 +114,7 @@ struct ContentView: View {
                                         .frame(width: 25, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("复制 2× 高清 PNG 到剪贴板 (⇧⌘C)")
+                                .help(L10n.t("复制 2× 高清 PNG 到剪贴板 (⇧⌘C)"))
 
                                 Button {
                                     withAnimation(.snappy) {
@@ -125,7 +125,7 @@ struct ContentView: View {
                                         .frame(width: 25, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("搜索节点、表格与全部本地画板 (⌘F)")
+                                .help(L10n.t("搜索节点、表格与全部本地画板 (⌘F)"))
 
                                 Button {
                                     withAnimation(.snappy) {
@@ -136,7 +136,7 @@ struct ContentView: View {
                                         .frame(width: 25, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("命令面板 (⌘K)")
+                                .help(L10n.t("命令面板 (⌘K)"))
 
                                 Button {
                                     withAnimation(.snappy) {
@@ -148,7 +148,7 @@ struct ContentView: View {
                                         .frame(width: 25, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .help("显示/隐藏详细属性与背景设置面板")
+                                .help(L10n.t("显示/隐藏详细属性与背景设置面板"))
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
@@ -220,10 +220,10 @@ struct ContentView: View {
 
     private var quickThemePopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("画布主题与底纹")
+            Text(L10n.t("画布主题与底纹"))
                 .font(.system(size: 12, weight: .semibold))
 
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(54), spacing: 6), count: 4), spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                 ForEach(CanvasThemePreset.allCases.filter { $0 != .custom }) { preset in
                     let isSelected = store.document.themePreset == preset
                     Button {
@@ -241,6 +241,7 @@ struct ContentView: View {
                             Text(preset.chineseName)
                                 .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .buttonStyle(.plain)
@@ -257,6 +258,8 @@ struct ContentView: View {
                     } label: {
                         Text(pat.chineseName)
                             .font(.system(size: 10.5, weight: active ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                             .background(RoundedRectangle(cornerRadius: 7).fill(active ? Color.accentColor : Color.primary.opacity(0.06)))
@@ -267,6 +270,6 @@ struct ContentView: View {
             }
         }
         .padding(12)
-        .frame(width: 260)
+        .frame(width: 288)
     }
 }

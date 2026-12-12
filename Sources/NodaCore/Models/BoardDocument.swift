@@ -21,11 +21,11 @@ public enum CanvasBackground: String, Codable, CaseIterable, Sendable, Identifia
 
     public var chineseName: String {
         switch self {
-        case .dots: return "点阵"
-        case .grid: return "方格"
-        case .isometric: return "等距"
-        case .lined: return "横线"
-        case .plain: return "纯色"
+        case .dots: return L10n.t("点阵")
+        case .grid: return L10n.t("方格")
+        case .isometric: return L10n.t("等距")
+        case .lined: return L10n.t("横线")
+        case .plain: return L10n.t("纯色")
         }
     }
 }
@@ -44,14 +44,14 @@ public enum CanvasThemePreset: String, Codable, CaseIterable, Sendable, Identifi
 
     public var chineseName: String {
         switch self {
-        case .adaptive: return "跟随系统"
-        case .paper: return "暖纸白"
-        case .pureWhite: return "纯净白"
-        case .sage: return "护眼青"
-        case .mist: return "晴空蓝"
-        case .blueprint: return "工程蓝图"
-        case .midnight: return "暗夜深空"
-        case .custom: return "自定义"
+        case .adaptive: return L10n.t("跟随系统")
+        case .paper: return L10n.t("暖纸白")
+        case .pureWhite: return L10n.t("纯净白")
+        case .sage: return L10n.t("护眼青")
+        case .mist: return L10n.t("晴空蓝")
+        case .blueprint: return L10n.t("工程蓝图")
+        case .midnight: return L10n.t("暗夜深空")
+        case .custom: return L10n.t("自定义")
         }
     }
 
@@ -132,7 +132,7 @@ public struct BoardPage: Codable, Hashable, Sendable, Identifiable {
 
     public init(
         id: UUID = UUID(),
-        name: String = "画布 1",
+        name: String = L10n.t("画布 1"),
         elements: [CanvasElement] = [],
         viewport: ViewportState = .default,
         metadata: [String: JSONValue] = [:],
@@ -153,7 +153,7 @@ public struct BoardPage: Codable, Hashable, Sendable, Identifiable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "画布 1"
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? L10n.t("画布 1")
         viewport = try c.decodeIfPresent(ViewportState.self, forKey: .viewport) ?? .default
         metadata = try c.decodeIfPresent([String: JSONValue].self, forKey: .metadata) ?? [:]
 
@@ -208,7 +208,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
 
     public init(
         id: UUID = UUID(),
-        title: String = "未命名画板",
+        title: String = L10n.t("未命名画板"),
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         renderStyle: RenderStyle = .sketchy,
@@ -243,7 +243,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
             self.pages = pages
             self.activePageID = activePageID ?? pages[0].id
         } else {
-            let initialPage = BoardPage(name: "主画布", elements: elements, viewport: viewport)
+            let initialPage = BoardPage(name: L10n.t("主画布"), elements: elements, viewport: viewport)
             self.pages = [initialPage]
             self.activePageID = initialPage.id
         }
@@ -290,7 +290,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
                 }
             }
             let legacyViewport = try c.decodeIfPresent(ViewportState.self, forKey: .viewport) ?? .default
-            let page = BoardPage(name: "主画布", elements: legacyElements, viewport: legacyViewport, unknownElements: legacyUnknown)
+            let page = BoardPage(name: L10n.t("主画布"), elements: legacyElements, viewport: legacyViewport, unknownElements: legacyUnknown)
             pages = [page]
             activePageID = page.id
         }
@@ -366,7 +366,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
         }
         set {
             if pages.isEmpty {
-                let p = BoardPage(name: "主画布", elements: newValue)
+                let p = BoardPage(name: L10n.t("主画布"), elements: newValue)
                 pages = [p]
                 activePageID = p.id
             } else {
@@ -458,7 +458,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
         let engineNode = CanvasElement(
             kind: .rectangle,
             frame: Rect2D(x: 345, y: 170, width: 205, height: 96),
-            text: "Noda Canvas Engine\n手绘 ↔ 精准架构",
+            text: L10n.t("Noda Canvas Engine\n手绘 ↔ 精准架构"),
             strokeColor: .ink,
             fillColor: .fillYellow,
             fillStyle: .hachure,
@@ -490,7 +490,7 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
         let note = CanvasElement(
             kind: .stickyNote,
             frame: Rect2D(x: 80, y: 342, width: 218, height: 116),
-            text: "快捷上手：\n⌘F 搜索节点与跨画板\n⌘K 命令面板  ⇧⌘A AI + Skills\n⌘V 粘贴截图  Space 拖动画布",
+            text: L10n.t("快捷上手：\n⌘F 搜索节点与跨画板\n⌘K 命令面板  ⇧⌘A AI + Skills\n⌘V 粘贴截图  Space 拖动画布"),
             fontSize: 12.5,
             strokeColor: .amber,
             fillColor: .fillYellow,
@@ -536,18 +536,18 @@ public struct BoardDocument: Codable, Hashable, Sendable, Identifiable {
         )
 
         let page1 = BoardPage(
-            name: "架构总览",
+            name: L10n.t("架构总览"),
             elements: [frame, userNode, engineNode, aiNode, dbNode, note, arrow1, arrow2, arrow3],
             viewport: ViewportState(offset: Point2D(x: 90, y: 40), zoom: 1.0)
         )
         let page2 = BoardPage(
-            name: "草稿页",
+            name: L10n.t("草稿页"),
             elements: [],
             viewport: ViewportState(offset: Point2D(x: 90, y: 40), zoom: 1.0)
         )
 
         return BoardDocument(
-            title: "欢迎使用诺达画板",
+            title: L10n.t("欢迎使用诺达画板"),
             renderStyle: .sketchy,
             background: .dots,
             themePreset: .paper,

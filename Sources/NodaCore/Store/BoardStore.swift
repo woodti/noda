@@ -23,21 +23,21 @@ public enum CanvasTool: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .select: return "选择"
-        case .hand: return "抓手平移"
-        case .rectangle: return "矩形"
-        case .roundedRectangle: return "圆角卡片"
-        case .ellipse: return "椭圆"
-        case .diamond: return "判断菱形"
-        case .database: return "数据库"
-        case .stickyNote: return "便签"
-        case .frame: return "分组框"
-        case .mindMap: return "思维导图"
-        case .table: return "表格"
-        case .arrow: return "箭头连线"
-        case .line: return "直线"
-        case .freehand: return "自由画笔"
-        case .text: return "文本"
+        case .select: return L10n.t("选择")
+        case .hand: return L10n.t("抓手平移")
+        case .rectangle: return L10n.t("矩形")
+        case .roundedRectangle: return L10n.t("圆角卡片")
+        case .ellipse: return L10n.t("椭圆")
+        case .diamond: return L10n.t("判断菱形")
+        case .database: return L10n.t("数据库")
+        case .stickyNote: return L10n.t("便签")
+        case .frame: return L10n.t("分组框")
+        case .mindMap: return L10n.t("思维导图")
+        case .table: return L10n.t("表格")
+        case .arrow: return L10n.t("箭头连线")
+        case .line: return L10n.t("直线")
+        case .freehand: return L10n.t("自由画笔")
+        case .text: return L10n.t("文本")
         }
     }
 
@@ -118,8 +118,8 @@ public enum SidebarTab: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .boards: return "画板"
-        case .shapes: return "组件"
+        case .boards: return L10n.t("画板")
+        case .shapes: return L10n.t("组件")
         case .skills: return "Skills"
         }
     }
@@ -260,14 +260,14 @@ public final class BoardStore {
 
     public func addPage(name: String? = nil) {
         pushUndoSnapshot()
-        let pageName = name ?? "画布 \(document.pages.count + 1)"
+        let pageName = name ?? L10n.f("画布 %d", document.pages.count + 1)
         let page = BoardPage(name: pageName, viewport: ViewportState(offset: Point2D(x: 90, y: 40), zoom: 1.0))
         document.pages.append(page)
         document.activePageID = page.id
         selectedIDs.removeAll()
         bumpRevision()
         saveCurrentBoard(silent: true)
-        statusMessage = "已新建分页「\(pageName)」"
+        statusMessage = L10n.f("已新建分页「%@」", pageName)
     }
 
     public func renamePage(_ pageID: UUID, to newName: String) {
@@ -282,7 +282,7 @@ public final class BoardStore {
         pushUndoSnapshot()
         let current = document.pages[document.activePageIndex]
         let copy = BoardPage(
-            name: "\(current.name) 副本",
+            name: L10n.f("%@ 副本", current.name),
             elements: current.elements,
             viewport: current.viewport
         )
@@ -306,7 +306,7 @@ public final class BoardStore {
 
     // MARK: - History & Mutations
 
-    public func pushUndoSnapshot(actionName: String = "编辑") {
+    public func pushUndoSnapshot(actionName: String = L10n.t("编辑")) {
         history.record(document, actionName: actionName)
     }
 
@@ -315,14 +315,14 @@ public final class BoardStore {
         selectedIDs = selectedIDs.filter { id in document.elements.contains { $0.id == id } }
         recomputeSearchMatches()
         bumpRevision()
-        statusMessage = "已撤销：\(name)"
+        statusMessage = L10n.f("已撤销：%@", name)
     }
 
     public func redo() {
         guard let name = history.redo(current: &document) else { return }
         recomputeSearchMatches()
         bumpRevision()
-        statusMessage = "已重做：\(name)"
+        statusMessage = L10n.f("已重做：%@", name)
     }
 
     public func bumpRevision() {
@@ -333,7 +333,7 @@ public final class BoardStore {
 
     @discardableResult
     public func applyAIPatch(batch: CanvasPatchBatch, refMap: [String: UUID]) -> PatchApplyReport {
-        pushUndoSnapshot(actionName: batch.summary ?? "AI 精准改图")
+        pushUndoSnapshot(actionName: batch.summary ?? L10n.t("AI 精准改图"))
         let report = CanvasAIProtocol.apply(batch: batch, to: &document, initialRefMap: refMap)
         if !report.createdIDs.isEmpty {
             selectedIDs = Set(report.createdIDs)
@@ -343,7 +343,7 @@ public final class BoardStore {
         recomputeSearchMatches()
         bumpRevision()
         saveCurrentBoard(silent: true)
-        statusMessage = "✨ \(report.summary)（\(report.appliedCount) 项变更）"
+        statusMessage = L10n.f("✨ %@（%d 项变更）", report.summary, report.appliedCount)
         return report
     }
 
@@ -351,7 +351,7 @@ public final class BoardStore {
         let json = CanvasAIProtocol.buildSnapshot(for: document).snapshot.toPrettyJSON()
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(json, forType: .string)
-        statusMessage = "已复制 AI 语义图 JSON（Token 优化格式）"
+        statusMessage = L10n.t("已复制 AI 语义图 JSON（Token 优化格式）")
     }
 
     public func nextZIndex() -> Int {
@@ -419,7 +419,7 @@ public final class BoardStore {
         let el = template.instantiate(at: center, renderStyle: document.renderStyle, zIndex: nextZIndex())
         addElement(el, recordUndo: true, select: true)
         saveCurrentBoard(silent: true)
-        statusMessage = "已插入「\(template.name)」"
+        statusMessage = L10n.f("已插入「%@」", template.localizedName)
     }
 
     // MARK: - Mind Map Operations
@@ -427,8 +427,8 @@ public final class BoardStore {
     @discardableResult
     public func insertMindMap(
         at center: Point2D? = nil,
-        rootTitle: String = "核心主题",
-        branches: [String] = ["核心目标", "技术方案", "落地计划"],
+        rootTitle: String = L10n.t("核心主题"),
+        branches: [String] = [L10n.t("核心目标"), L10n.t("技术方案"), L10n.t("落地计划")],
         layoutStyle: MindMapLayoutStyle = .balanced
     ) -> UUID? {
         let target = center ?? viewportCenterWorld
@@ -447,12 +447,12 @@ public final class BoardStore {
         recomputeSearchMatches()
         bumpRevision()
         saveCurrentBoard(silent: true)
-        statusMessage = "已创建思维导图（按 Tab 添加子节点，⌘↩ 添加同级）"
+        statusMessage = L10n.t("已创建思维导图（按 Tab 添加子节点，⌘↩ 添加同级）")
         return root.id
     }
 
     @discardableResult
-    public func addMindMapChild(to parentID: UUID, text: String = "子主题") -> UUID? {
+    public func addMindMapChild(to parentID: UUID, text: String = L10n.t("子主题")) -> UUID? {
         guard let parentIdx = document.elements.firstIndex(where: { $0.id == parentID && $0.kind == .mindMapNode }) else {
             return nil
         }
@@ -499,7 +499,7 @@ public final class BoardStore {
     }
 
     @discardableResult
-    public func addMindMapSibling(of nodeID: UUID, text: String = "同级主题") -> UUID? {
+    public func addMindMapSibling(of nodeID: UUID, text: String = L10n.t("同级主题")) -> UUID? {
         guard let node = document.element(withID: nodeID), node.kind == .mindMapNode else { return nil }
         if let parentID = node.mindMapParentID {
             return addMindMapChild(to: parentID, text: text)
@@ -531,7 +531,7 @@ public final class BoardStore {
         document.elements = els
         bumpRevision()
         saveCurrentBoard(silent: true)
-        statusMessage = "思维导图已切换为「\(style.chineseName)」"
+        statusMessage = L10n.f("思维导图已切换为「%@」", style.chineseName)
     }
 
     public func relayoutMindMap(containing nodeID: UUID) {
@@ -548,7 +548,7 @@ public final class BoardStore {
         let md = MindMapLayoutEngine.toMarkdownOutline(rootID: rootID, in: document.elements)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(md, forType: .string)
-        statusMessage = "已复制思维导图 Markdown 大纲"
+        statusMessage = L10n.t("已复制思维导图 Markdown 大纲")
     }
 
     // MARK: - Table Operations
@@ -574,7 +574,7 @@ public final class BoardStore {
         )
         addElement(el, recordUndo: true, select: true)
         saveCurrentBoard(silent: true)
-        statusMessage = "已插入表格（双击单元格编辑，Tab 切换下一格）"
+        statusMessage = L10n.t("已插入表格（双击单元格编辑，Tab 切换下一格）")
         return el.id
     }
 
@@ -646,7 +646,7 @@ public final class BoardStore {
         guard let table = document.element(withID: elementID)?.tableData else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(table.toMarkdown(), forType: .string)
-        statusMessage = "已复制 Markdown 表格到剪贴板"
+        statusMessage = L10n.t("已复制 Markdown 表格到剪贴板")
     }
 
     public func insertImage(data: Data, size: Size2D? = nil, at worldPoint: Point2D? = nil) {
@@ -682,7 +682,7 @@ public final class BoardStore {
         )
         addElement(el, recordUndo: true, select: true)
         saveCurrentBoard(silent: true)
-        statusMessage = "已插入图片（资产库已去重存储）"
+        statusMessage = L10n.t("已插入图片（资产库已去重存储）")
     }
 
     public func updateElement(id: UUID, recordUndo: Bool = false, _ mutate: (inout CanvasElement) -> Void) {
@@ -819,7 +819,7 @@ public final class BoardStore {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(str, forType: NSPasteboard.PasteboardType("app.noda.elements"))
         }
-        statusMessage = "已复制 \(targets.count) 个元素"
+        statusMessage = L10n.f("已复制 %d 个元素", targets.count)
     }
 
     public func pasteFromClipboard(at worldPoint: Point2D? = nil) {
@@ -850,7 +850,7 @@ public final class BoardStore {
         if let text = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             if let mdTable = TableData.fromMarkdown(text) {
                 insertTable(at: worldPoint, data: mdTable)
-                statusMessage = "已从剪贴板解析 Markdown 表格 (\(mdTable.rowCount)×\(mdTable.colCount))"
+                statusMessage = L10n.f("已从剪贴板解析 Markdown 表格 (%d×%d)", mdTable.rowCount, mdTable.colCount)
                 return
             }
             if text.lowercased().hasPrefix("flowchart ") || text.lowercased().hasPrefix("graph ") || text.lowercased().hasPrefix("mindmap") || text.contains("```mermaid") {
@@ -862,7 +862,7 @@ public final class BoardStore {
                 )
                 if !els.isEmpty {
                     addElements(els, replaceExisting: false)
-                    statusMessage = "已从剪贴板生成 \(els.count) 个元素"
+                    statusMessage = L10n.f("已从剪贴板生成 %d 个元素", els.count)
                     return
                 }
             }
@@ -892,12 +892,12 @@ public final class BoardStore {
 
     public func copyCanvasAsPNG() {
         guard let data = CanvasRenderer.renderPNGData(for: document, scale: 2.0, systemDarkMode: false) else {
-            statusMessage = "导出图片失败"
+            statusMessage = L10n.t("导出图片失败")
             return
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(data, forType: .png)
-        statusMessage = "已复制 2× 高清 PNG 到剪贴板"
+        statusMessage = L10n.t("已复制 2× 高清 PNG 到剪贴板")
     }
 
     public func duplicateSelectedElements() {
@@ -959,7 +959,7 @@ public final class BoardStore {
         guard selectedIDs.count >= 2 else { return }
         let gid = UUID()
         updateSelectedElements(recordUndo: true) { $0.groupIDs.append(gid) }
-        statusMessage = "已组合 \(selectedIDs.count) 个元素"
+        statusMessage = L10n.f("已组合 %d 个元素", selectedIDs.count)
     }
 
     public func ungroupSelectedElements() {
@@ -969,14 +969,14 @@ public final class BoardStore {
                 $0.groupIDs.removeLast()
             }
         }
-        statusMessage = "已取消组合"
+        statusMessage = L10n.t("已取消组合")
     }
 
     public func toggleLockSelectedElements() {
         guard !selectedIDs.isEmpty else { return }
         let shouldLock = selectedElements.contains { !$0.isLocked }
         updateSelectedElements(recordUndo: true) { $0.isLocked = shouldLock }
-        statusMessage = shouldLock ? "已锁定选中元素" : "已解锁选中元素"
+        statusMessage = shouldLock ? L10n.t("已锁定选中元素") : L10n.t("已解锁选中元素")
     }
 
     public func selectAll() {
@@ -1069,7 +1069,7 @@ public final class BoardStore {
         )
         guard !laidOut.isEmpty else { return }
         addElements(laidOut, replaceExisting: true)
-        statusMessage = "已自动整齐重排当前画布"
+        statusMessage = L10n.t("已自动整齐重排当前画布")
     }
 
     public func setRenderStyle(_ style: RenderStyle) {
@@ -1092,7 +1092,7 @@ public final class BoardStore {
         defaultRoughness = style == .architectural ? 0.0 : 1.0
         defaultRouting = style == .architectural ? .orthogonal : .curved
         bumpRevision()
-        statusMessage = "已切换为\(style.chineseName)"
+        statusMessage = L10n.f("已切换为%@", style.chineseName)
     }
 
     public func setThemePreset(_ preset: CanvasThemePreset) {
@@ -1126,9 +1126,9 @@ public final class BoardStore {
             _ = try skillLibrary.saveSkill(skill)
             reloadSkills()
             activeSkillIDs.insert(skill.id)
-            statusMessage = "已保存 Skill「\(skill.name)」"
+            statusMessage = L10n.f("已保存 Skill「%@」", skill.localizedName)
         } catch {
-            statusMessage = "保存 Skill 失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("保存 Skill 失败：%@", error.localizedDescription)
         }
     }
 
@@ -1137,9 +1137,9 @@ public final class BoardStore {
             try skillLibrary.deleteSkill(skill)
             activeSkillIDs.remove(skill.id)
             reloadSkills()
-            statusMessage = "已删除 Skill「\(skill.name)」"
+            statusMessage = L10n.f("已删除 Skill「%@」", skill.localizedName)
         } catch {
-            statusMessage = "删除失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("删除失败：%@", error.localizedDescription)
         }
     }
 
@@ -1148,9 +1148,9 @@ public final class BoardStore {
             let imported = try skillLibrary.importSkillFile(from: url)
             reloadSkills()
             activeSkillIDs.insert(imported.id)
-            statusMessage = "已导入 Skill「\(imported.name)」"
+            statusMessage = L10n.f("已导入 Skill「%@」", imported.localizedName)
         } catch {
-            statusMessage = "导入 Skill 失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("导入 Skill 失败：%@", error.localizedDescription)
         }
     }
 
@@ -1169,7 +1169,7 @@ public final class BoardStore {
     public func aiExplainBoardToStickyNote() {
         guard !isRunningQuickAI else { return }
         isRunningQuickAI = true
-        statusMessage = "AI 正在总结当前画布…"
+        statusMessage = L10n.t("AI 正在总结当前画布…")
         let mermaid = MermaidEngine.export(document: document)
         let settings = aiSettings
 
@@ -1186,7 +1186,7 @@ public final class BoardStore {
                 let note = CanvasElement(
                     kind: .stickyNote,
                     frame: Rect2D(x: origin.x, y: origin.y, width: 280, height: 190),
-                    text: "AI 图表总结\n\(summary)",
+                    text: L10n.f("AI 图表总结\n%@", summary),
                     fontSize: 13,
                     strokeColor: .purple,
                     fillColor: .fillPurple,
@@ -1197,20 +1197,20 @@ public final class BoardStore {
                 addElement(note)
                 centerOn(elementID: note.id)
                 saveCurrentBoard(silent: true)
-                statusMessage = "已生成 AI 总结便签"
+                statusMessage = L10n.t("已生成 AI 总结便签")
             } catch {
-                statusMessage = "AI 总结失败：\(error.localizedDescription)"
+                statusMessage = L10n.f("AI 总结失败：%@", error.localizedDescription)
             }
         }
     }
 
     public func aiExpandSelectedNode() {
         guard !isRunningQuickAI, let target = selectedElements.first, !target.text.isEmpty else {
-            statusMessage = "请先选中一个带文字的节点"
+            statusMessage = L10n.t("请先选中一个带文字的节点")
             return
         }
         isRunningQuickAI = true
-        statusMessage = "AI 正在拆解「\(target.text.replacingOccurrences(of: "\n", with: " "))」…"
+        statusMessage = L10n.f("AI 正在拆解「%@」…", target.text.replacingOccurrences(of: "\n", with: " "))
         let mermaid = MermaidEngine.export(document: document)
         let skillsToUse = activeSkills
         let settings = aiSettings
@@ -1233,11 +1233,11 @@ public final class BoardStore {
                 )
                 if !newEls.isEmpty {
                     addElements(newEls, replaceExisting: false)
-                    recordAIHistory(prompt: "扩写节点：\(target.text)", provider: result.providerUsed, mermaid: result.mermaidCode)
-                    statusMessage = "已拆解并插入 \(newEls.count) 个子节点"
+                    recordAIHistory(prompt: L10n.f("扩写节点：%@", target.text), provider: result.providerUsed, mermaid: result.mermaidCode)
+                    statusMessage = L10n.f("已拆解并插入 %d 个子节点", newEls.count)
                 }
             } catch {
-                statusMessage = "AI 拆解失败：\(error.localizedDescription)"
+                statusMessage = L10n.f("AI 拆解失败：%@", error.localizedDescription)
             }
         }
     }
@@ -1416,9 +1416,9 @@ public final class BoardStore {
         do {
             _ = try workspace.createFolder(name: name, parentRelativePath: parentPath)
             refreshBoards()
-            statusMessage = "已新建文件夹「\(name)」"
+            statusMessage = L10n.f("已新建文件夹「%@」", name)
         } catch {
-            statusMessage = "创建文件夹失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("创建文件夹失败：%@", error.localizedDescription)
         }
     }
 
@@ -1431,9 +1431,9 @@ public final class BoardStore {
             }
             refreshBoards()
             rebuildSearchIndexAsync()
-            statusMessage = "已重命名文件夹为「\(newName)」"
+            statusMessage = L10n.f("已重命名文件夹为「%@」", newName)
         } catch {
-            statusMessage = "重命名失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("重命名失败：%@", error.localizedDescription)
         }
     }
 
@@ -1445,9 +1445,9 @@ public final class BoardStore {
             }
             refreshBoards()
             rebuildSearchIndexAsync()
-            statusMessage = "已删除文件夹「\(folder.name)」"
+            statusMessage = L10n.f("已删除文件夹「%@」", folder.name)
         } catch {
-            statusMessage = "删除文件夹失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("删除文件夹失败：%@", error.localizedDescription)
         }
     }
 
@@ -1464,10 +1464,10 @@ public final class BoardStore {
                 currentFileURL = newURL
             }
             refreshBoards()
-            let destName = folderPath.isEmpty ? "根目录" : folderPath
-            statusMessage = "已移动「\(summary.title)」到 \(destName)"
+            let destName = folderPath.isEmpty ? L10n.t("根目录") : folderPath
+            statusMessage = L10n.f("已移动「%@」到 %@", summary.title, destName)
         } catch {
-            statusMessage = "移动失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("移动失败：%@", error.localizedDescription)
         }
     }
 
@@ -1480,9 +1480,9 @@ public final class BoardStore {
                 SpotlightIndexer.indexBoard(document: dupDoc, url: newURL, folderPath: rel)
             }
             refreshBoards()
-            statusMessage = "已创建「\(summary.title)」副本"
+            statusMessage = L10n.f("已创建「%@」副本", summary.title)
         } catch {
-            statusMessage = "复制失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("复制失败：%@", error.localizedDescription)
         }
     }
 
@@ -1497,13 +1497,13 @@ public final class BoardStore {
                 document.metadata["pinned"] = .bool(!wasPinned)
             }
             refreshBoards()
-            statusMessage = !wasPinned ? "已置顶「\(summary.title)」" : "已取消置顶"
+            statusMessage = !wasPinned ? L10n.f("已置顶「%@」", summary.title) : L10n.t("已取消置顶")
         } catch {
-            statusMessage = "操作失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("操作失败：%@", error.localizedDescription)
         }
     }
 
-    public func createNewBoard(title: String = "未命名画板", inFolder folderPath: String? = nil, style: RenderStyle? = nil) {
+    public func createNewBoard(title: String = L10n.t("未命名画板"), inFolder folderPath: String? = nil, style: RenderStyle? = nil) {
         saveCurrentBoard(silent: true)
         history.clear()
         selectedIDs.removeAll()
@@ -1544,9 +1544,9 @@ public final class BoardStore {
                 zoomToFit()
             }
             bumpRevision()
-            statusMessage = "已打开「\(loaded.title)」"
+            statusMessage = L10n.f("已打开「%@」", loaded.title)
         } catch {
-            statusMessage = "打开失败：\(error.localizedDescription)"
+            statusMessage = L10n.f("打开失败：%@", error.localizedDescription)
         }
     }
 
@@ -1562,11 +1562,11 @@ public final class BoardStore {
             }
             refreshBoards()
             if !silent {
-                statusMessage = "已保存到 \(savedURL.lastPathComponent)"
+                statusMessage = L10n.f("已保存到 %@", savedURL.lastPathComponent)
             }
         } catch {
             if !silent {
-                statusMessage = "保存失败：\(error.localizedDescription)"
+                statusMessage = L10n.f("保存失败：%@", error.localizedDescription)
             }
         }
     }

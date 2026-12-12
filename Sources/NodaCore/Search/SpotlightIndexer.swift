@@ -22,7 +22,7 @@ public enum SpotlightIndexer {
         var snippets: [String] = []
         var keywords: Set<String> = ["诺达画板", "Noda", document.title]
         if !folderPath.isEmpty {
-            snippets.append("文件夹：\(folderPath)")
+            snippets.append(L10n.f("文件夹：%@", folderPath))
             keywords.insert(folderPath)
         }
 

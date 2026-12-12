@@ -11,11 +11,13 @@ struct AIDiagramSheet: View {
         case skills = "Skills"
         case prompt = "系统提示词"
         case model = "模型配置"
+        var title: String { L10n.t(rawValue) }
     }
 
     private enum BottomTab: String, CaseIterable {
         case preview = "Mermaid 预览"
         case history = "生成历史"
+        var title: String { L10n.t(rawValue) }
     }
 
     private enum OutputMode: String, CaseIterable {
@@ -23,6 +25,7 @@ struct AIDiagramSheet: View {
         case mindMap = "思维导图"
         case table = "表格"
         case surgicalPatch = "精准改图"
+        var title: String { L10n.t(rawValue) }
     }
 
     @State private var leftTab: LeftTab = .skills
@@ -57,9 +60,9 @@ struct AIDiagramSheet: View {
                         .frame(width: 28, height: 28)
                         .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("AI & Skills 架构工作室")
+                        Text(L10n.t("AI & Skills 架构工作室"))
                             .font(.system(size: 15, weight: .semibold))
-                        Text("组合 Skills 与自定义 System Prompt，一键生成可编辑原生节点")
+                        Text(L10n.t("组合 Skills 与自定义 System Prompt，一键生成可编辑原生节点"))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -70,12 +73,12 @@ struct AIDiagramSheet: View {
                 Button {
                     store.copySemanticJSONSnapshot()
                 } label: {
-                    Label("复制画布 AI JSON", systemImage: "curlybraces")
+                    Label(L10n.t("复制画布 AI JSON"), systemImage: "curlybraces")
                         .font(.system(size: 11))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("复制 Token 优化后的当前画布语义图谱 JSON")
+                .help(L10n.t("复制 Token 优化后的当前画布语义图谱 JSON"))
 
                 // Live provider pill
                 HStack(spacing: 6) {
@@ -109,7 +112,7 @@ struct AIDiagramSheet: View {
                 VStack(spacing: 0) {
                     Picker("", selection: $leftTab) {
                         ForEach(LeftTab.allCases, id: \.self) { t in
-                            Text(t.rawValue).tag(t)
+                            Text(t.title).tag(t)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -135,27 +138,27 @@ struct AIDiagramSheet: View {
                     HStack(spacing: 10) {
                         Picker("", selection: $outputMode) {
                             ForEach(OutputMode.allCases, id: \.self) { m in
-                                Text(m.rawValue).tag(m)
+                                Text(m.title).tag(m)
                             }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(width: 292)
+                        .frame(minWidth: 300)
 
                         Spacer(minLength: 8)
-                        Toggle("应用 Skill 画风", isOn: $applySkillStyle)
+                        Toggle(L10n.t("应用 Skill 画风"), isOn: $applySkillStyle)
                             .font(.system(size: 11))
                             .fixedSize()
                     }
 
                     // Active skills chips
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("当前生效 Skills")
+                        Text(L10n.t("当前生效 Skills"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
                         if store.activeSkills.isEmpty {
-                            Text("未选择 Skill，将仅使用基础 System Prompt 生成。")
+                            Text(L10n.t("未选择 Skill，将仅使用基础 System Prompt 生成。"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         } else {
@@ -165,7 +168,7 @@ struct AIDiagramSheet: View {
                                         HStack(spacing: 5) {
                                             Image(systemName: sk.icon)
                                                 .font(.system(size: 10.5))
-                                            Text(sk.name)
+                                            Text(sk.localizedName)
                                                 .font(.system(size: 11, weight: .medium))
                                             Button {
                                                 store.toggleSkill(sk.id)
@@ -190,9 +193,9 @@ struct AIDiagramSheet: View {
                         HStack(spacing: 6) {
                             ForEach(store.activeSkills.filter { !$0.promptTemplate.isEmpty }) { sk in
                                 Button {
-                                    prompt = sk.promptTemplate
+                                    prompt = sk.localizedPromptTemplate
                                 } label: {
-                                    Label("模板：\(sk.name)", systemImage: "wand.and.stars")
+                                    Label(L10n.f("模板：%@", sk.localizedName), systemImage: "wand.and.stars")
                                         .font(.system(size: 11))
                                 }
                                 .buttonStyle(.bordered)
@@ -221,8 +224,8 @@ struct AIDiagramSheet: View {
                         if prompt.isEmpty {
                             Text(
                                 outputMode == .surgicalPatch
-                                    ? "精准改图模式：直接描述局部修改，如「在网关和引擎之间加一个 Redis 缓存节点并连线，再给每个核心节点写上架构备注」…"
-                                    : "输入你的需求，例如：「设计一个支持离线同步、本地搜索和 AI 助手的 macOS 应用架构图」…"
+                                    ? L10n.t("精准改图模式：直接描述局部修改，如「在网关和引擎之间加一个 Redis 缓存节点并连线，再给每个核心节点写上架构备注」…")
+                                    : L10n.t("输入你的需求，例如：「设计一个支持离线同步、本地搜索和 AI 助手的 macOS 应用架构图」…")
                             )
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
@@ -234,9 +237,9 @@ struct AIDiagramSheet: View {
 
                     // Options & Action Row
                     HStack(spacing: 14) {
-                        Toggle("基于当前画布修改", isOn: $includeCurrentBoard)
+                        Toggle(L10n.t("基于当前画布修改"), isOn: $includeCurrentBoard)
                             .font(.system(size: 12))
-                        Toggle("替换当前页", isOn: $replaceCanvas)
+                        Toggle(L10n.t("替换当前页"), isOn: $replaceCanvas)
                             .font(.system(size: 12))
                         Spacer()
 
@@ -244,7 +247,7 @@ struct AIDiagramSheet: View {
                             dismiss()
                             store.aiExplainBoardToStickyNote()
                         } label: {
-                            Label("总结当前图", systemImage: "note.text")
+                            Label(L10n.t("总结当前图"), systemImage: "note.text")
                                 .font(.system(size: 12))
                         }
                         .buttonStyle(.bordered)
@@ -267,7 +270,7 @@ struct AIDiagramSheet: View {
                                 } else {
                                     Image(systemName: outputMode == .surgicalPatch ? "wand.and.stars" : (outputMode == .table ? "tablecells" : (outputMode == .mindMap ? "point.3.connected.trianglepath.dotted" : "sparkles")))
                                 }
-                                Text(isGenerating ? "DeepSeek 执行中…" : (outputMode == .surgicalPatch ? "执行精准改图" : "生成\(outputMode.rawValue)并上画板"))
+                                Text(isGenerating ? L10n.t("AI 执行中…") : (outputMode == .surgicalPatch ? L10n.t("执行精准改图") : L10n.f("生成%@并上画板", outputMode.title)))
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -291,21 +294,22 @@ struct AIDiagramSheet: View {
                         HStack {
                             Picker("", selection: $bottomTab) {
                                 ForEach(BottomTab.allCases, id: \.self) { t in
-                                    Text(t.rawValue).tag(t)
+                                    Text(t.title).tag(t)
                                 }
                             }
                             .pickerStyle(.segmented)
                             .labelsHidden()
-                            .frame(width: 210)
+                            .frame(minWidth: 220)
+                            .fixedSize()
 
                             Spacer()
 
                             if bottomTab == .preview && !generatedMermaid.isEmpty {
                                 let stats = MermaidEngine.parse(generatedMermaid)
-                                Text("\(stats.nodes.count) 节点 · \(stats.edges.count) 连线")
+                                Text(L10n.f("%d 节点 · %d 连线", stats.nodes.count, stats.edges.count))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                Button("直接应用到画布") {
+                                Button(L10n.t("直接应用到画布")) {
                                     applyMermaidToCanvas(generatedMermaid)
                                     dismiss()
                                 }
@@ -321,7 +325,7 @@ struct AIDiagramSheet: View {
                                 .overlay(
                                     Group {
                                         if generatedMermaid.isEmpty {
-                                            Text("生成后的 Mermaid 结构会显示在这里，支持手动微调后再上画板。")
+                                            Text(L10n.t("生成后的 Mermaid 结构会显示在这里，支持手动微调后再上画板。"))
                                                 .font(.system(size: 12))
                                                 .foregroundStyle(.secondary)
                                                 .allowsHitTesting(false)
@@ -330,7 +334,7 @@ struct AIDiagramSheet: View {
                                 )
                         } else {
                             if store.aiHistory.isEmpty {
-                                ContentUnavailableView("暂无历史记录", systemImage: "clock", description: Text("生成过的架构图与提示词会自动保存在这里"))
+                                ContentUnavailableView(L10n.t("暂无历史记录"), systemImage: "clock", description: Text(L10n.t("生成过的架构图与提示词会自动保存在这里")))
                             } else {
                                 List(store.aiHistory) { rec in
                                     HStack {
@@ -350,7 +354,7 @@ struct AIDiagramSheet: View {
                                             .foregroundStyle(.secondary)
                                         }
                                         Spacer()
-                                        Button("载入") {
+                                        Button(L10n.t("载入")) {
                                             prompt = rec.prompt
                                             generatedMermaid = rec.mermaidCode
                                             bottomTab = .preview
@@ -365,10 +369,10 @@ struct AIDiagramSheet: View {
                     .frame(maxHeight: .infinity)
                 }
                 .padding(16)
-                .frame(minWidth: 480)
+                .frame(minWidth: 500)
             }
         }
-        .frame(width: 880, height: 640)
+        .frame(width: 920, height: 660)
         .sheet(item: $editingSkill) { skill in
             SkillEditorSheet(skill: skill) { updated in
                 store.saveCustomSkill(updated)
@@ -400,7 +404,7 @@ struct AIDiagramSheet: View {
                                     Image(systemName: skill.icon)
                                         .font(.system(size: 11))
                                         .foregroundStyle(enabled ? Color.indigo : Color.secondary)
-                                    Text(skill.name)
+                                    Text(skill.localizedName)
                                         .font(.system(size: 12.5, weight: .semibold))
                                         .lineLimit(1)
                                     Spacer()
@@ -410,7 +414,7 @@ struct AIDiagramSheet: View {
                                         .padding(.vertical, 1.5)
                                         .background(Color.primary.opacity(0.07), in: Capsule())
                                 }
-                                Text(skill.summary)
+                                Text(skill.localizedSummary)
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -427,18 +431,18 @@ struct AIDiagramSheet: View {
                         )
                         .onTapGesture { store.toggleSkill(skill.id) }
                         .contextMenu {
-                            Button("编辑 / 复制为自定义 Skill") {
+                            Button(L10n.t("编辑 / 复制为自定义 Skill")) {
                                 var copy = skill
                                 if copy.isBuiltIn {
                                     copy.id = "custom-\(UUID().uuidString.prefix(8))"
-                                    copy.name = "\(skill.name) (自定义)"
+                                    copy.name = L10n.f("%@ (自定义)", skill.localizedName)
                                     copy.isBuiltIn = false
                                     copy.sourcePath = nil
                                 }
                                 editingSkill = copy
                             }
                             if !skill.isBuiltIn {
-                                Button("删除自定义 Skill", role: .destructive) {
+                                Button(L10n.t("删除自定义 Skill"), role: .destructive) {
                                     store.deleteCustomSkill(skill)
                                 }
                             }
@@ -454,17 +458,17 @@ struct AIDiagramSheet: View {
                 Button {
                     editingSkill = DiagramSkill(
                         id: "custom-\(UUID().uuidString.prefix(8))",
-                        name: "新建架构 Skill",
+                        name: L10n.t("新建架构 Skill"),
                         icon: "wand.and.stars",
                         category: .custom,
-                        summary: "描述该 Skill 擅长的图表类型",
-                        instructions: "Use `flowchart LR` with clear subgraphs and concise Chinese labels.",
+                        summary: L10n.t("描述该 Skill 擅长的图表类型"),
+                        instructions: "Use `flowchart LR` with clear subgraphs and concise labels matching the user's language.",
                         promptTemplate: "",
                         preferredStyle: .architectural,
                         isBuiltIn: false
                     )
                 } label: {
-                    Label("新建 Skill", systemImage: "plus")
+                    Label(L10n.t("新建 Skill"), systemImage: "plus")
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .buttonStyle(.bordered)
@@ -473,7 +477,7 @@ struct AIDiagramSheet: View {
                 Button {
                     importSkillPanel()
                 } label: {
-                    Label("导入 .md", systemImage: "square.and.arrow.down")
+                    Label(L10n.t("导入 .md"), systemImage: "square.and.arrow.down")
                         .font(.system(size: 11.5))
                 }
                 .buttonStyle(.bordered)
@@ -488,7 +492,7 @@ struct AIDiagramSheet: View {
                     Image(systemName: "folder")
                 }
                 .buttonStyle(.plain)
-                .help("在 Finder 打开 ~/Documents/Noda/Skills")
+                .help(L10n.t("在 Finder 打开 ~/Documents/Noda/Skills"))
             }
             .padding(10)
         }
@@ -499,17 +503,17 @@ struct AIDiagramSheet: View {
     private var systemPromptPane: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("全局 System Prompt")
+                Text(L10n.t("全局 System Prompt"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Button("恢复默认") {
+                Button(L10n.t("恢复默认")) {
                     store.aiSettings.customSystemPrompt = AISettings.defaultSystemPrompt
                     store.persistAISettings()
                 }
                 .controlSize(.small)
             }
 
-            Text("你自定义的 System Prompt 会与左侧启用的 Skills 合并，一起发送给模型。")
+            Text(L10n.t("你自定义的 System Prompt 会与左侧启用的 Skills 合并，一起发送给模型。"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
@@ -522,7 +526,7 @@ struct AIDiagramSheet: View {
                 }
 
             HStack {
-                Text("创造力 Temperature")
+                Text(L10n.t("创造力 Temperature"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Slider(value: $store.aiSettings.temperature, in: 0.0...1.0, step: 0.05)
@@ -542,7 +546,7 @@ struct AIDiagramSheet: View {
     private var modelConfigPane: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("选择 AI 模型引擎")
+                Text(L10n.t("选择 AI 模型引擎"))
                     .font(.system(size: 12, weight: .semibold))
 
                 Picker("", selection: $store.aiSettings.provider) {
@@ -560,7 +564,7 @@ struct AIDiagramSheet: View {
 
                 if store.aiSettings.provider == .deepseekFlash {
                     Label(
-                        hasEnvDeepSeekKey ? "已自动读取 ~/.env 中的 DEEPSEEK_API" : "未在 ~/.env 中检测到 DEEPSEEK_API",
+                        hasEnvDeepSeekKey ? L10n.t("已自动读取 ~/.env 中的 DEEPSEEK_API") : L10n.t("未在 ~/.env 中检测到 DEEPSEEK_API"),
                         systemImage: hasEnvDeepSeekKey ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
                     )
                     .font(.system(size: 11.5, weight: .medium))
@@ -569,14 +573,14 @@ struct AIDiagramSheet: View {
                     labeledField("Model", text: $store.aiSettings.deepseekModel, placeholder: "deepseek-flash")
                     labeledField("Endpoint", text: $store.aiSettings.deepseekBaseURL, placeholder: "https://api.deepseek.com/chat/completions")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("手动覆盖 Key（可选）").font(.caption).foregroundStyle(.secondary)
-                        SecureField("留空自动使用 ~/.env 的 DEEPSEEK_API", text: $store.aiSettings.customAPIKey)
+                        Text(L10n.t("手动覆盖 Key（可选）")).font(.caption).foregroundStyle(.secondary)
+                        SecureField(L10n.t("留空自动使用 ~/.env 的 DEEPSEEK_API"), text: $store.aiSettings.customAPIKey)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12))
                     }
                 } else if store.aiSettings.provider == .appleIntelligence {
                     Label(
-                        AIDiagramService.isAppleIntelligenceAvailable ? "Apple Intelligence 端侧模型已就绪（完全离线）" : "当前系统未启用 Apple Intelligence，建议使用 DeepSeek Flash",
+                        AIDiagramService.isAppleIntelligenceAvailable ? L10n.t("Apple Intelligence 端侧模型已就绪（完全离线）") : L10n.t("当前系统未启用 Apple Intelligence，建议使用 DeepSeek Flash"),
                         systemImage: "apple.intelligence"
                     )
                     .font(.system(size: 11.5))
@@ -585,7 +589,7 @@ struct AIDiagramSheet: View {
                     labeledField("Endpoint", text: $store.aiSettings.customBaseURL, placeholder: "https://api.openai.com/v1/chat/completions")
                     labeledField("Model", text: $store.aiSettings.customModel, placeholder: "gpt-4o-mini")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("API Key（本地 Ollama 可留空）").font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.t("API Key（本地 Ollama 可留空）")).font(.caption).foregroundStyle(.secondary)
                         SecureField("sk-...", text: $store.aiSettings.customAPIKey)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12))
@@ -618,7 +622,7 @@ struct AIDiagramSheet: View {
                             } else {
                                 Image(systemName: "bolt.horizontal.circle")
                             }
-                            Text(isTestingConnection ? "测试中…" : "测试模型连接")
+                            Text(isTestingConnection ? L10n.t("测试中…") : L10n.t("测试模型连接"))
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -673,7 +677,7 @@ struct AIDiagramSheet: View {
 
     private func importSkillPanel() {
         let panel = NSOpenPanel()
-        panel.title = "导入 SKILL.md 文件"
+        panel.title = L10n.t("导入 SKILL.md 文件")
         panel.allowedContentTypes = [.plainText, UTType(filenameExtension: "md") ?? .plainText]
         panel.allowsMultipleSelection = true
         if panel.runModal() == .OK {
@@ -703,7 +707,7 @@ struct AIDiagramSheet: View {
             if report.appliedCount > 0 {
                 dismiss()
             } else {
-                errorMessage = report.warnings.first ?? "未产生可应用的画布变更，请更具体地描述操作。"
+                errorMessage = report.warnings.first ?? L10n.t("未产生可应用的画布变更，请更具体地描述操作。")
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -723,7 +727,7 @@ struct AIDiagramSheet: View {
                 target = store.viewportCenterWorld
             }
             _ = store.insertTable(at: target, data: table)
-            store.statusMessage = "AI 已生成 \(table.rowCount)×\(table.colCount) 可编辑表格"
+            store.statusMessage = L10n.f("AI 已生成 %d×%d 可编辑表格", table.rowCount, table.colCount)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
@@ -781,11 +785,11 @@ struct AIDiagramSheet: View {
             renderStyle: store.document.renderStyle
         )
         guard !elements.isEmpty else {
-            errorMessage = "未能从生成结果解析出有效节点，请尝试微调提示词。"
+            errorMessage = L10n.t("未能从生成结果解析出有效节点，请尝试微调提示词。")
             return
         }
         store.addElements(elements, replaceExisting: replaceCanvas)
-        store.statusMessage = "AI 已生成 \(elements.count) 个原生节点与连线"
+        store.statusMessage = L10n.f("AI 已生成 %d 个原生节点与连线", elements.count)
     }
 }
 
@@ -802,11 +806,11 @@ struct SkillEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("编辑自定义 Diagram Skill (保存为 .md)")
+                Text(L10n.t("编辑自定义 Diagram Skill (保存为 .md)"))
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Button("取消") { dismiss() }
-                Button("保存 Skill") {
+                Button(L10n.t("取消")) { dismiss() }
+                Button(L10n.t("保存 Skill")) {
                     onSave(skill)
                     dismiss()
                 }
@@ -815,26 +819,26 @@ struct SkillEditorSheet: View {
             }
 
             HStack(spacing: 10) {
-                TextField("Skill 名称", text: $skill.name)
+                TextField(L10n.t("Skill 名称"), text: $skill.name)
                     .textFieldStyle(.roundedBorder)
-                Picker("分类", selection: $skill.category) {
+                Picker(L10n.t("分类"), selection: $skill.category) {
                     ForEach(SkillCategory.allCases) { cat in
                         Text(cat.chineseName).tag(cat)
                     }
                 }
-                .frame(width: 140)
-                Picker("推荐画风", selection: Binding(
+                .frame(minWidth: 150)
+                Picker(L10n.t("推荐画风"), selection: Binding(
                     get: { skill.preferredStyle ?? .architectural },
                     set: { skill.preferredStyle = $0 }
                 )) {
-                    Text("精准架构").tag(RenderStyle.architectural)
-                    Text("手绘风格").tag(RenderStyle.sketchy)
+                    Text(L10n.t("精准架构")).tag(RenderStyle.architectural)
+                    Text(L10n.t("手绘风格")).tag(RenderStyle.sketchy)
                 }
-                .frame(width: 130)
+                .frame(minWidth: 145)
             }
 
             HStack(spacing: 6) {
-                Text("图标：").font(.caption).foregroundStyle(.secondary)
+                Text(L10n.t("图标：")).font(.caption).foregroundStyle(.secondary)
                 ForEach(iconOptions, id: \.self) { ic in
                     Button {
                         skill.icon = ic
@@ -847,10 +851,10 @@ struct SkillEditorSheet: View {
                 }
             }
 
-            TextField("一句话简介", text: $skill.summary)
+            TextField(L10n.t("一句话简介"), text: $skill.summary)
                 .textFieldStyle(.roundedBorder)
 
-            Text("Skill 指令规则（注入 System Prompt）")
+            Text(L10n.t("Skill 指令规则（注入 System Prompt）"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             TextEditor(text: $skill.instructions)
@@ -859,7 +863,7 @@ struct SkillEditorSheet: View {
                 .padding(4)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
 
-            Text("默认提示词模板（可选，点击快捷填充）")
+            Text(L10n.t("默认提示词模板（可选，点击快捷填充）"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             TextEditor(text: $skill.promptTemplate)
@@ -869,6 +873,6 @@ struct SkillEditorSheet: View {
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
         }
         .padding(18)
-        .frame(width: 580, height: 480)
+        .frame(width: 620, height: 490)
     }
 }

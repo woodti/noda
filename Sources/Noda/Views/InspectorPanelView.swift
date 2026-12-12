@@ -28,7 +28,7 @@ struct InspectorPanelView: View {
             }
             .padding(14)
         }
-        .frame(width: 256)
+        .frame(width: 272)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onChange(of: store.selectedIDs) { _, _ in
             syncDraftFields()
@@ -51,7 +51,7 @@ struct InspectorPanelView: View {
     private func canvasThemeSection(collapsedHeader: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("画布背景与主题", systemImage: "paintpalette")
+                Label(L10n.t("画布背景与主题"), systemImage: "paintpalette")
                     .font(.system(size: 12.5, weight: .semibold))
                 Spacer()
                 Text(store.document.themePreset.chineseName)
@@ -91,6 +91,7 @@ struct InspectorPanelView: View {
                             Text(preset.chineseName)
                                 .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .buttonStyle(.plain)
@@ -122,13 +123,15 @@ struct InspectorPanelView: View {
                     )
                     .labelsHidden()
                     .frame(height: 24)
-                    Text("自定义")
+                    Text(L10n.t("自定义"))
                         .font(.system(size: 9.5, weight: store.document.themePreset == .custom ? .semibold : .regular))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
 
             // Background pattern picker (5 patterns)
-            sectionLabel("底纹图案")
+            sectionLabel(L10n.t("底纹图案"))
             HStack(spacing: 4) {
                 ForEach(CanvasBackground.allCases) { pattern in
                     let active = store.document.background == pattern
@@ -139,6 +142,8 @@ struct InspectorPanelView: View {
                     } label: {
                         Text(pattern.chineseName)
                             .font(.system(size: 10.5, weight: active ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                             .background(
@@ -153,7 +158,7 @@ struct InspectorPanelView: View {
 
             if store.document.background != .plain {
                 HStack {
-                    Text("网格浓度")
+                    Text(L10n.t("网格浓度"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Slider(
@@ -173,7 +178,7 @@ struct InspectorPanelView: View {
                 }
 
                 HStack {
-                    Text("网格间距")
+                    Text(L10n.t("网格间距"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -196,7 +201,7 @@ struct InspectorPanelView: View {
             }
 
             HStack {
-                Toggle("网格吸附", isOn: Binding(
+                Toggle(L10n.t("网格吸附"), isOn: Binding(
                     get: { store.document.snapToGrid },
                     set: { store.document.snapToGrid = $0 }
                 ))
@@ -204,7 +209,7 @@ struct InspectorPanelView: View {
 
                 Spacer()
 
-                Toggle("小地图", isOn: $store.showMinimap)
+                Toggle(L10n.t("小地图"), isOn: $store.showMinimap)
                     .font(.caption)
             }
 
@@ -212,7 +217,7 @@ struct InspectorPanelView: View {
                 Button {
                     store.autoLayoutCurrentPage()
                 } label: {
-                    Label("一键整齐自动排版", systemImage: "rectangle.3.group")
+                    Label(L10n.t("一键整齐自动排版"), systemImage: "rectangle.3.group")
                         .font(.system(size: 11.5, weight: .medium))
                         .frame(maxWidth: .infinity)
                 }
@@ -235,7 +240,7 @@ struct InspectorPanelView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
-                Text("\(store.selectedIDs.count) 选中")
+                Text(L10n.f("%d 选中", store.selectedIDs.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -243,30 +248,30 @@ struct InspectorPanelView: View {
             // Dedicated Mind Map Controls
             if active.kind == .mindMapNode {
                 VStack(alignment: .leading, spacing: 8) {
-                    sectionLabel("思维导图结构")
+                    sectionLabel(L10n.t("思维导图结构"))
                     HStack(spacing: 6) {
                         Button {
                             _ = store.addMindMapChild(to: active.id)
                         } label: {
-                            Label("子节点", systemImage: "plus")
+                            Label(L10n.t("子节点"), systemImage: "plus")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
-                        .help("快捷键 Tab")
+                        .help(L10n.t("快捷键 Tab"))
 
                         Button {
                             _ = store.addMindMapSibling(of: active.id)
                         } label: {
-                            Label("同级", systemImage: "arrow.turn.down.right")
+                            Label(L10n.t("同级"), systemImage: "arrow.turn.down.right")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .help("快捷键 ⌘↩")
+                        .help(L10n.t("快捷键 ⌘↩"))
                     }
 
-                    sectionLabel("导图布局")
+                    sectionLabel(L10n.t("导图布局"))
                     Picker("", selection: Binding(
                         get: { active.mindMapLayout ?? .balanced },
                         set: { store.setMindMapLayout($0, for: active.id) }
@@ -279,13 +284,13 @@ struct InspectorPanelView: View {
                     .labelsHidden()
 
                     HStack(spacing: 6) {
-                        Button(active.isMindMapCollapsed ? "展开分支" : "收起分支") {
+                        Button(active.isMindMapCollapsed ? L10n.t("展开分支") : L10n.t("收起分支")) {
                             store.toggleMindMapCollapse(nodeID: active.id)
                         }
                         .controlSize(.small)
                         .frame(maxWidth: .infinity)
 
-                        Button("复制大纲") {
+                        Button(L10n.t("复制大纲")) {
                             store.exportMindMapMarkdown(containing: active.id)
                         }
                         .controlSize(.small)
@@ -300,9 +305,9 @@ struct InspectorPanelView: View {
             if active.kind == .table {
                 let table = active.tableData ?? TableData()
                 VStack(alignment: .leading, spacing: 8) {
-                    sectionLabel("表格行列（双击单元格编辑，Tab 下一格）")
+                    sectionLabel(L10n.t("表格行列（双击单元格编辑，Tab 下一格）"))
                     HStack {
-                        Text("行：\(table.rowCount)")
+                        Text(L10n.f("行：%d", table.rowCount))
                             .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         Spacer()
                         Button { store.removeTableRow(elementID: active.id) } label: { Image(systemName: "minus") }
@@ -312,7 +317,7 @@ struct InspectorPanelView: View {
                             .controlSize(.small)
                     }
                     HStack {
-                        Text("列：\(table.colCount)")
+                        Text(L10n.f("列：%d", table.colCount))
                             .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         Spacer()
                         Button { store.removeTableColumn(elementID: active.id) } label: { Image(systemName: "minus") }
@@ -322,7 +327,7 @@ struct InspectorPanelView: View {
                             .controlSize(.small)
                     }
 
-                    Toggle("表头行高亮", isOn: Binding(
+                    Toggle(L10n.t("表头行高亮"), isOn: Binding(
                         get: { table.hasHeaderRow },
                         set: { v in
                             store.updateElement(id: active.id, recordUndo: true) { $0.tableData?.hasHeaderRow = v }
@@ -330,7 +335,7 @@ struct InspectorPanelView: View {
                     ))
                     .font(.caption)
 
-                    Toggle("首列高亮", isOn: Binding(
+                    Toggle(L10n.t("首列高亮"), isOn: Binding(
                         get: { table.hasHeaderColumn },
                         set: { v in
                             store.updateElement(id: active.id, recordUndo: true) { $0.tableData?.hasHeaderColumn = v }
@@ -338,7 +343,7 @@ struct InspectorPanelView: View {
                     ))
                     .font(.caption)
 
-                    Toggle("隔行斑马纹", isOn: Binding(
+                    Toggle(L10n.t("隔行斑马纹"), isOn: Binding(
                         get: { table.stripedRows },
                         set: { v in
                             store.updateElement(id: active.id, recordUndo: true) { $0.tableData?.stripedRows = v }
@@ -346,7 +351,7 @@ struct InspectorPanelView: View {
                     ))
                     .font(.caption)
 
-                    sectionLabel("表头配色")
+                    sectionLabel(L10n.t("表头配色"))
                     colorGrid(colors: CanvasColor.fillPalette.filter { !$0.isClear }, current: table.headerColor) { color in
                         store.updateElement(id: active.id, recordUndo: true) { $0.tableData?.headerColor = color }
                     }
@@ -354,7 +359,7 @@ struct InspectorPanelView: View {
                     Button {
                         store.exportTableMarkdown(elementID: active.id)
                     } label: {
-                        Label("复制为 Markdown 表格", systemImage: "doc.on.doc")
+                        Label(L10n.t("复制为 Markdown 表格"), systemImage: "doc.on.doc")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -366,20 +371,20 @@ struct InspectorPanelView: View {
 
             // Stroke & Fill colors
             if active.kind != .image {
-                sectionLabel("描边颜色")
+                sectionLabel(L10n.t("描边颜色"))
                 colorGrid(colors: CanvasColor.strokePalette, current: active.strokeColor) { color in
                     store.defaultStrokeColor = color
                     store.updateSelectedElements { $0.strokeColor = color }
                 }
 
                 if active.kind.isClosedShape {
-                    sectionLabel("填充颜色")
+                    sectionLabel(L10n.t("填充颜色"))
                     colorGrid(colors: CanvasColor.fillPalette, current: active.fillColor) { color in
                         store.defaultFillColor = color
                         store.updateSelectedElements { $0.fillColor = color }
                     }
 
-                    sectionLabel("填充质感")
+                    sectionLabel(L10n.t("填充质感"))
                     Picker("", selection: Binding(
                         get: { active.fillStyle },
                         set: { style in
@@ -387,16 +392,16 @@ struct InspectorPanelView: View {
                             store.updateSelectedElements { $0.fillStyle = style }
                         }
                     )) {
-                        Text("斜线").tag(NodaCore.FillStyle.hachure)
-                        Text("网格").tag(NodaCore.FillStyle.crossHatch)
-                        Text("实心").tag(NodaCore.FillStyle.solid)
-                        Text("无").tag(NodaCore.FillStyle.none)
+                        Text(L10n.t("斜线")).tag(NodaCore.FillStyle.hachure)
+                        Text(L10n.t("网格")).tag(NodaCore.FillStyle.crossHatch)
+                        Text(L10n.t("实心")).tag(NodaCore.FillStyle.solid)
+                        Text(L10n.t("无")).tag(NodaCore.FillStyle.none)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
 
-                sectionLabel("线条样式")
+                sectionLabel(L10n.t("线条样式"))
                 Picker("", selection: Binding(
                     get: { active.strokeStyle },
                     set: { style in
@@ -404,15 +409,15 @@ struct InspectorPanelView: View {
                         store.updateSelectedElements { $0.strokeStyle = style }
                     }
                 )) {
-                    Text("实线").tag(StrokeStyleKind.solid)
-                    Text("虚线").tag(StrokeStyleKind.dashed)
-                    Text("点线").tag(StrokeStyleKind.dotted)
+                    Text(L10n.t("实线")).tag(StrokeStyleKind.solid)
+                    Text(L10n.t("虚线")).tag(StrokeStyleKind.dashed)
+                    Text(L10n.t("点线")).tag(StrokeStyleKind.dotted)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
 
                 HStack {
-                    Text("粗细")
+                    Text(L10n.t("粗细"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Slider(
@@ -432,7 +437,7 @@ struct InspectorPanelView: View {
                 }
 
                 HStack {
-                    Text("手绘度")
+                    Text(L10n.t("手绘度"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Slider(
@@ -452,7 +457,7 @@ struct InspectorPanelView: View {
                 }
 
                 if active.kind.isConnector {
-                    sectionLabel("连线路由")
+                    sectionLabel(L10n.t("连线路由"))
                     Picker("", selection: Binding(
                         get: { active.routing },
                         set: { r in
@@ -460,24 +465,24 @@ struct InspectorPanelView: View {
                             store.updateSelectedElements { $0.routing = r }
                         }
                     )) {
-                        Text("曲线").tag(ConnectorRouting.curved)
-                        Text("正交").tag(ConnectorRouting.orthogonal)
-                        Text("直线").tag(ConnectorRouting.straight)
+                        Text(L10n.t("曲线")).tag(ConnectorRouting.curved)
+                        Text(L10n.t("正交")).tag(ConnectorRouting.orthogonal)
+                        Text(L10n.t("直线")).tag(ConnectorRouting.straight)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
-                    sectionLabel("终点箭头")
+                    sectionLabel(L10n.t("终点箭头"))
                     Picker("", selection: Binding(
                         get: { active.endArrowHead },
                         set: { style in
                             store.updateSelectedElements { $0.endArrowHead = style }
                         }
                     )) {
-                        Text("无").tag(ArrowHeadStyle.none)
-                        Text("箭头").tag(ArrowHeadStyle.openArrow)
-                        Text("三角").tag(ArrowHeadStyle.filledTriangle)
-                        Text("圆点").tag(ArrowHeadStyle.dot)
+                        Text(L10n.t("无")).tag(ArrowHeadStyle.none)
+                        Text(L10n.t("箭头")).tag(ArrowHeadStyle.openArrow)
+                        Text(L10n.t("三角")).tag(ArrowHeadStyle.filledTriangle)
+                        Text(L10n.t("圆点")).tag(ArrowHeadStyle.dot)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -485,7 +490,7 @@ struct InspectorPanelView: View {
 
                 // Direct Text Box Editor in Inspector (for users who prefer a dedicated side text box!)
                 if store.selectedIDs.count == 1 && active.kind != .table && active.kind != .freehand {
-                    sectionLabel("文字内容（实时同步到画布）")
+                    sectionLabel(L10n.t("文字内容（实时同步到画布）"))
                     TextEditor(text: $textContentDraft)
                         .font(.system(size: 12.5))
                         .frame(height: 54)
@@ -502,7 +507,7 @@ struct InspectorPanelView: View {
                 }
 
                 // Typography
-                sectionLabel("字体与排版")
+                sectionLabel(L10n.t("字体与排版"))
                 HStack(spacing: 6) {
                     Picker("", selection: Binding(
                         get: { active.fontFamily },
@@ -525,7 +530,7 @@ struct InspectorPanelView: View {
                             .foregroundStyle(active.isBold ? .white : .primary)
                     }
                     .buttonStyle(.plain)
-                    .help("加粗 (⌘B)")
+                    .help(L10n.t("加粗 (⌘B)"))
 
                     Picker("", selection: Binding(
                         get: { active.textAlignment },
@@ -542,7 +547,7 @@ struct InspectorPanelView: View {
 
                 if active.kind.isClosedShape && active.kind != .frame && active.kind != .table && active.kind != .image {
                     HStack {
-                        Text("垂直对齐")
+                        Text(L10n.t("垂直对齐"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -551,13 +556,13 @@ struct InspectorPanelView: View {
                             set: { val in store.updateSelectedElements { $0.textVerticalAlignment = val } }
                         )) {
                             Image(systemName: "align.vertical.top")
-                                .help("顶部对齐")
+                                .help(L10n.t("顶部对齐"))
                                 .tag(TextVerticalAlignment.top)
                             Image(systemName: "align.vertical.center")
-                                .help("垂直居中")
+                                .help(L10n.t("垂直居中"))
                                 .tag(TextVerticalAlignment.middle)
                             Image(systemName: "align.vertical.bottom")
-                                .help("底部对齐")
+                                .help(L10n.t("底部对齐"))
                                 .tag(TextVerticalAlignment.bottom)
                         }
                         .pickerStyle(.segmented)
@@ -567,7 +572,7 @@ struct InspectorPanelView: View {
                 }
 
                 HStack {
-                    Text("字号")
+                    Text(L10n.t("字号"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Slider(
@@ -585,7 +590,7 @@ struct InspectorPanelView: View {
             }
 
             HStack {
-                Text("透明度")
+                Text(L10n.t("透明度"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Slider(
@@ -604,7 +609,7 @@ struct InspectorPanelView: View {
             // Searchable tags, semantic role, rich notes & link (AI-friendly metadata!)
             if store.selectedIDs.count == 1 {
                 Divider().opacity(0.4)
-                sectionLabel("语义角色（AI / 搜索理解）")
+                sectionLabel(L10n.t("语义角色（AI / 搜索理解）"))
                 Picker("", selection: Binding(
                     get: { active.semanticRole ?? .custom },
                     set: { role in
@@ -624,7 +629,7 @@ struct InspectorPanelView: View {
                 .labelsHidden()
                 .controlSize(.small)
 
-                sectionLabel("节点详细备注（⌘F 可搜，AI 可读）")
+                sectionLabel(L10n.t("节点详细备注（⌘F 可搜，AI 可读）"))
                 TextEditor(text: $notesDraft)
                     .font(.system(size: 11.5))
                     .frame(height: 58)
@@ -636,7 +641,7 @@ struct InspectorPanelView: View {
                         }
                     }
 
-                sectionLabel("关联链接（URL / 文档）")
+                sectionLabel(L10n.t("关联链接（URL / 文档）"))
                 HStack(spacing: 4) {
                     TextField("https://...", text: $linkDraft)
                         .textFieldStyle(.roundedBorder)
@@ -653,12 +658,12 @@ struct InspectorPanelView: View {
                             Image(systemName: "arrow.up.right.square")
                         }
                         .controlSize(.small)
-                        .help("打开链接")
+                        .help(L10n.t("打开链接"))
                     }
                 }
 
-                sectionLabel("检索标签（逗号分隔，⌘F 可搜）")
-                TextField("如: backend, auth, v2", text: $tagsDraft)
+                sectionLabel(L10n.t("检索标签（逗号分隔，⌘F 可搜）"))
+                TextField(L10n.t("如: backend, auth, v2"), text: $tagsDraft)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11.5))
                     .onSubmit {
@@ -673,7 +678,7 @@ struct InspectorPanelView: View {
 
             // Alignment & Distribution
             if store.selectedIDs.count >= 2 {
-                sectionLabel("对齐与分布")
+                sectionLabel(L10n.t("对齐与分布"))
                 HStack(spacing: 4) {
                     alignButton(.left, "align.horizontal.left")
                     alignButton(.centerHorizontal, "align.horizontal.center")
@@ -685,10 +690,10 @@ struct InspectorPanelView: View {
                 }
                 if store.selectedIDs.count >= 3 {
                     HStack(spacing: 6) {
-                        Button("水平等距分布") { store.distributeSelected(.horizontal) }
+                        Button(L10n.t("水平等距分布")) { store.distributeSelected(.horizontal) }
                             .controlSize(.small)
                             .frame(maxWidth: .infinity)
-                        Button("垂直等距分布") { store.distributeSelected(.vertical) }
+                        Button(L10n.t("垂直等距分布")) { store.distributeSelected(.vertical) }
                             .controlSize(.small)
                             .frame(maxWidth: .infinity)
                     }
@@ -696,14 +701,14 @@ struct InspectorPanelView: View {
             }
 
             // Layering, Group, Lock, AI Expand
-            sectionLabel("图层与操作")
+            sectionLabel(L10n.t("图层与操作"))
             HStack(spacing: 5) {
-                Button("置顶") { store.bringSelectedToFront() }.controlSize(.small)
-                Button("置底") { store.sendSelectedToBack() }.controlSize(.small)
+                Button(L10n.t("置顶")) { store.bringSelectedToFront() }.controlSize(.small)
+                Button(L10n.t("置底")) { store.sendSelectedToBack() }.controlSize(.small)
                 if store.selectedIDs.count >= 2 {
-                    Button("组合") { store.groupSelectedElements() }.controlSize(.small)
+                    Button(L10n.t("组合")) { store.groupSelectedElements() }.controlSize(.small)
                 } else if active.groupID != nil {
-                    Button("解组") { store.ungroupSelectedElements() }.controlSize(.small)
+                    Button(L10n.t("解组")) { store.ungroupSelectedElements() }.controlSize(.small)
                 }
                 Spacer()
                 Button {
@@ -712,7 +717,7 @@ struct InspectorPanelView: View {
                     Image(systemName: active.isLocked ? "lock.open" : "lock")
                 }
                 .controlSize(.small)
-                .help("锁定/解锁位置")
+                .help(L10n.t("锁定/解锁位置"))
 
                 Button {
                     store.duplicateSelectedElements()
@@ -720,7 +725,7 @@ struct InspectorPanelView: View {
                     Image(systemName: "plus.square.on.square")
                 }
                 .controlSize(.small)
-                .help("拷贝副本 (⌘D)")
+                .help(L10n.t("拷贝副本 (⌘D)"))
 
                 Button(role: .destructive) {
                     store.deleteSelectedElements()
@@ -728,14 +733,14 @@ struct InspectorPanelView: View {
                     Image(systemName: "trash")
                 }
                 .controlSize(.small)
-                .help("删除")
+                .help(L10n.t("删除"))
             }
 
             if store.selectedIDs.count == 1 && !active.text.isEmpty {
                 Button {
                     store.aiExpandSelectedNode()
                 } label: {
-                    Label(store.isRunningQuickAI ? "AI 拆解中…" : "AI 拆解此节点为子架构", systemImage: "sparkles")
+                    Label(store.isRunningQuickAI ? L10n.t("AI 拆解中…") : L10n.t("AI 拆解此节点为子架构"), systemImage: "sparkles")
                         .font(.system(size: 11.5, weight: .semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -751,15 +756,15 @@ struct InspectorPanelView: View {
 
     private var defaultToolStyleSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("新图形默认样式")
+            Text(L10n.t("新图形默认样式"))
                 .font(.system(size: 12, weight: .semibold))
 
-            sectionLabel("默认描边")
+            sectionLabel(L10n.t("默认描边"))
             colorGrid(colors: CanvasColor.strokePalette, current: store.defaultStrokeColor) { color in
                 store.defaultStrokeColor = color
             }
 
-            sectionLabel("默认填充")
+            sectionLabel(L10n.t("默认填充"))
             colorGrid(colors: CanvasColor.fillPalette, current: store.defaultFillColor) { color in
                 store.defaultFillColor = color
             }
