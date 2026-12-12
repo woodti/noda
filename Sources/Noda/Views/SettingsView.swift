@@ -193,42 +193,55 @@ struct SettingsView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 400)
 
-            HStack(spacing: 10) {
-                Button {
-                    runUpdateCheck()
-                } label: {
-                    HStack(spacing: 6) {
-                        if isCheckingUpdate {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "arrow.triangle.2.circlepath")
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Button {
+                        runUpdateCheck()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isCheckingUpdate {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                            }
+                            Text(isCheckingUpdate ? "正在检查…" : "检查更新")
                         }
-                        Text(isCheckingUpdate ? "正在检查…" : "检查更新")
                     }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isCheckingUpdate)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isCheckingUpdate)
 
-                Button("使用手册") {
-                    if let url = URL(string: "https://woodui.com/noda/docs/") {
-                        NSWorkspace.shared.open(url)
+                    Button {
+                        if let url = URL(string: "https://t.me/noda_mac") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        Label("加入 Telegram 交流群", systemImage: "paperplane")
                     }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
 
-                Button("提交问题与反馈") {
-                    if let url = URL(string: "https://github.com/woodti/noda/issues") {
-                        NSWorkspace.shared.open(url)
+                HStack(spacing: 10) {
+                    Button("使用手册") {
+                        if let url = URL(string: "https://woodui.com/noda/docs/") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
-                }
-                .buttonStyle(.bordered)
+                    .buttonStyle(.bordered)
 
-                Button("开源仓库") {
-                    if let url = URL(string: "https://github.com/woodti/noda") {
-                        NSWorkspace.shared.open(url)
+                    Button("提交问题与反馈") {
+                        if let url = URL(string: "https://github.com/woodti/noda/issues") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
+                    .buttonStyle(.bordered)
+
+                    Button("开源仓库") {
+                        if let url = URL(string: "https://github.com/woodti/noda") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
             }
 
             if let updateResult {

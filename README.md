@@ -27,12 +27,16 @@
   <a href="https://linux.do/">
     <img src="https://img.shields.io/badge/LINUX%20DO-%E6%96%B0%E7%9A%84%E7%90%86%E6%83%B3%E5%9E%8B%E7%A4%BE%E5%8C%BA-f8c12c?style=flat-square" alt="LINUX DO" />
   </a>
+  <a href="https://t.me/noda_mac">
+    <img src="https://img.shields.io/badge/Telegram-%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram 交流群" />
+  </a>
 </p>
 
 <p>
   <a href="https://woodui.com/noda/"><b>官方网站</b></a> ·
   <a href="https://woodui.com/noda/docs/"><b>使用手册</b></a> ·
   <a href="https://woodui.com/noda/download/"><b>直接下载</b></a> ·
+  <a href="https://t.me/noda_mac"><b>Telegram 交流群</b></a> ·
   <a href="#双风格与主题工作室">视觉效果</a> ·
   <a href="#为什么选择诺达画板">横向对比</a> ·
   <a href="#安装与使用">安装方式</a> ·
@@ -232,7 +236,8 @@ open dist/Noda.app
 
 ## 参与贡献与开源协议
 
-- 欢迎提交 [Issue](https://github.com/woodti/noda/issues) 反馈建议、提交 Pull Request，或分享你编写的架构/产品 `SKILL.md` 技能模板。
+- 欢迎加入 [Telegram 交流群](https://t.me/noda_mac) 交流使用技巧、反馈建议或分享你编写的 `SKILL.md` 技能模板。
+- 欢迎提交 [Issue](https://github.com/woodti/noda/issues) 或 Pull Request 一起完善诺达画板。
 - 想了解内部模块与数据格式设计，可阅读 [架构文档](docs/ARCHITECTURE.md)。
 - 本项目基于 [MIT License](LICENSE) 开源。
 
