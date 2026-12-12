@@ -1,9 +1,12 @@
+import AppKit
 import NodaCore
 import SwiftUI
 
 struct CommandPaletteView: View {
     @Bindable var store: BoardStore
     @State private var query: String = ""
+    @State private var selectedIndex: Int = 0
+    @State private var escapeMonitor: Any?
     @FocusState private var isFocused: Bool
 
     private struct CommandItem: Identifiable {
@@ -125,14 +128,17 @@ struct CommandPaletteView: View {
                         .font(.system(size: 15))
                         .focused($isFocused)
                         .onSubmit {
-                            if let first = filteredCommands.first {
-                                store.isCommandPaletteVisible = false
-                                first.action()
-                            }
+                            let list = filteredCommands
+                            guard !list.isEmpty else { return }
+                            let idx = min(selectedIndex, list.count - 1)
+                            let chosen = list[idx]
+                            store.isCommandPaletteVisible = false
+                            chosen.action()
                         }
                     Button("ESC") {
                         store.isCommandPaletteVisible = false
                     }
+                    .keyboardShortcut(.cancelAction)
                     .font(.caption.monospaced())
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -141,50 +147,101 @@ struct CommandPaletteView: View {
 
                 Divider()
 
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(filteredCommands) { cmd in
-                            Button {
-                                store.isCommandPaletteVisible = false
-                                cmd.action()
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: cmd.icon)
-                                        .font(.system(size: 14))
-                                        .foregroundStyle(Color.accentColor)
-                                        .frame(width: 24)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(cmd.title)
-                                            .font(.system(size: 13, weight: .medium))
-                                        Text(cmd.subtitle)
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(.secondary)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(Array(filteredCommands.enumerated()), id: \.element.id) { idx, cmd in
+                                let isSelected = idx == selectedIndex
+                                Button {
+                                    store.isCommandPaletteVisible = false
+                                    cmd.action()
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: cmd.icon)
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(Color.accentColor)
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(cmd.title)
+                                                .font(.system(size: 13, weight: .medium))
+                                            Text(cmd.subtitle)
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if !cmd.shortcut.isEmpty {
+                                            Text(cmd.shortcut)
+                                                .font(.system(size: 11, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+                                        }
                                     }
-                                    Spacer()
-                                    if !cmd.shortcut.isEmpty {
-                                        Text(cmd.shortcut)
-                                            .font(.system(size: 11, design: .monospaced))
-                                            .foregroundStyle(.secondary)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
-                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+                                    )
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .id(idx)
                             }
-                            .buttonStyle(.plain)
+                        }
+                        .padding(6)
+                    }
+                    .frame(maxHeight: 380)
+                    .onChange(of: selectedIndex) { _, newIdx in
+                        withAnimation(.snappy) {
+                            proxy.scrollTo(newIdx, anchor: .center)
                         }
                     }
-                    .padding(6)
                 }
-                .frame(maxHeight: 380)
             }
             .frame(width: 540)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.26), radius: 28, y: 12)
         }
-        .onAppear { isFocused = true }
+        .onExitCommand {
+            store.isCommandPaletteVisible = false
+        }
+        .onChange(of: query) { _, _ in
+            selectedIndex = 0
+        }
+        .onAppear {
+            isFocused = true
+            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.hasMarkedText() {
+                    return event
+                }
+                if event.keyCode == 53 { // Escape
+                    Task { @MainActor in store.isCommandPaletteVisible = false }
+                    return nil
+                }
+                if event.keyCode == 125 { // Down Arrow
+                    let count = filteredCommands.count
+                    if count > 0 {
+                        selectedIndex = (selectedIndex + 1) % count
+                    }
+                    return nil
+                }
+                if event.keyCode == 126 { // Up Arrow
+                    let count = filteredCommands.count
+                    if count > 0 {
+                        selectedIndex = (selectedIndex - 1 + count) % count
+                    }
+                    return nil
+                }
+                return event
+            }
+        }
+        .onDisappear {
+            if let monitor = escapeMonitor {
+                NSEvent.removeMonitor(monitor)
+                escapeMonitor = nil
+            }
+        }
     }
 }

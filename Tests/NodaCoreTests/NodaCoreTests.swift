@@ -829,4 +829,38 @@ struct NodaCoreTests {
         #expect(store.document.element(withID: a.id)?.groupIDs == [innerGid!])
         #expect(store.document.element(withID: c.id)?.groupIDs.isEmpty == true)
     }
+
+    @Test("BoardStore.updateElement avoids simultaneous access crash when rebinding connector endpoints")
+    @MainActor
+    func connectorEndpointDragNoExclusivityCrash() {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-conn-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let store = BoardStore(workspace: WorkspaceManager(rootURL: tmpDir))
+
+        let boxA = CanvasElement(kind: .rectangle, frame: Rect2D(x: 40, y: 80, width: 120, height: 60), text: "A")
+        let boxB = CanvasElement(kind: .rectangle, frame: Rect2D(x: 300, y: 80, width: 120, height: 60), text: "B")
+        let arrow = CanvasElement(
+            kind: .arrow,
+            frame: .zero,
+            points: [boxA.anchorPoint(for: .right), Point2D(x: 240, y: 110)],
+            startBinding: ElementBinding(elementID: boxA.id, anchor: .right)
+        )
+        store.document.elements = [boxA, boxB, arrow]
+
+        // Reading `store.document` inside `updateElement` previously crashed with Swift exclusivity violation (Issue #3)
+        let targetPt = Point2D(x: 302, y: 110)
+        store.updateElement(id: arrow.id, recordUndo: false) { conn in
+            let excludeID = conn.startBinding?.elementID
+            let binding = CanvasGeometryEngine.nearestBindableElement(to: targetPt, in: store.document, excluding: excludeID)
+            conn.endBinding = binding
+            let resolved = binding.flatMap { b in
+                store.document.element(withID: b.elementID)?.anchorPoint(for: b.anchor, toward: targetPt)
+            } ?? targetPt
+            conn.points[conn.points.count - 1] = resolved
+        }
+
+        let updatedArrow = store.document.element(withID: arrow.id)
+        #expect(updatedArrow?.endBinding?.elementID == boxB.id)
+        #expect(updatedArrow?.points.last?.x == 300)
+    }
 }

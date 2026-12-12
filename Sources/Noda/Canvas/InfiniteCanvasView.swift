@@ -919,16 +919,17 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             needsDisplay = true
 
         case .draggingConnectorEnd(let elementID, let end):
+            guard let existing = store.document.element(withID: elementID) else { return }
             let pt = snapIfNeeded(world)
+            let excludeID = (end == .start) ? existing.endBinding?.elementID : existing.startBinding?.elementID
+            let binding = CanvasGeometryEngine.nearestBindableElement(to: pt, in: store.document, excluding: excludeID)
+            snapTargetBinding = binding
+            let resolved = binding.flatMap { b in
+                store.document.element(withID: b.elementID)?.anchorPoint(for: b.anchor, toward: pt)
+            } ?? pt
+
             store.updateElement(id: elementID, recordUndo: false) { conn in
                 if conn.points.count < 2 { conn.points = [pt, pt] }
-                let excludeID = (end == .start) ? conn.endBinding?.elementID : conn.startBinding?.elementID
-                let binding = CanvasGeometryEngine.nearestBindableElement(to: pt, in: store.document, excluding: excludeID)
-                snapTargetBinding = binding
-                let resolved = binding.flatMap { b in
-                    store.document.element(withID: b.elementID)?.anchorPoint(for: b.anchor, toward: pt)
-                } ?? pt
-
                 if end == .start {
                     conn.startBinding = binding
                     conn.points[0] = resolved
@@ -1056,10 +1057,19 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         }
 
         if event.keyCode == 53 {
+            if store.isCommandPaletteVisible {
+                store.isCommandPaletteVisible = false
+                return
+            }
+            if store.isSearchVisible {
+                store.searchQuery = ""
+                store.searchCategoryFilter = .all
+                store.isSearchVisible = false
+                return
+            }
             store.selectedIDs.removeAll()
             selectedTableCell = nil
             store.activeTool = .select
-            store.isSearchVisible = false
             needsDisplay = true
             return
         }

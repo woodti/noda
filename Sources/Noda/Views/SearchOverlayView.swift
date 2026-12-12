@@ -1,3 +1,4 @@
+import AppKit
 import NodaCore
 import SwiftUI
 
@@ -5,6 +6,7 @@ struct SearchOverlayView: View {
     @Bindable var store: BoardStore
     @FocusState private var isFocused: Bool
     @State private var selectedHitIndex: Int = 0
+    @State private var escapeMonitor: Any?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -46,6 +48,7 @@ struct SearchOverlayView: View {
                     Image(systemName: "xmark")
                         .font(.caption)
                 }
+                .keyboardShortcut(.cancelAction)
                 .buttonStyle(.plain)
                 .help("关闭搜索 (Esc)")
             }
@@ -180,11 +183,31 @@ struct SearchOverlayView: View {
             closeSearch()
             return .handled
         }
+        .onExitCommand {
+            closeSearch()
+        }
         .onChange(of: store.searchQuery) { _, _ in
             selectedHitIndex = 0
         }
         .onAppear {
             isFocused = true
+            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard !store.isCommandPaletteVisible else { return event }
+                if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.hasMarkedText() {
+                    return event
+                }
+                if event.keyCode == 53 { // Escape
+                    Task { @MainActor in closeSearch() }
+                    return nil
+                }
+                return event
+            }
+        }
+        .onDisappear {
+            if let monitor = escapeMonitor {
+                NSEvent.removeMonitor(monitor)
+                escapeMonitor = nil
+            }
         }
     }
 

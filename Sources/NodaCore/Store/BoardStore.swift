@@ -688,7 +688,9 @@ public final class BoardStore {
     public func updateElement(id: UUID, recordUndo: Bool = false, _ mutate: (inout CanvasElement) -> Void) {
         guard let idx = document.elements.firstIndex(where: { $0.id == id }) else { return }
         if recordUndo { pushUndoSnapshot() }
-        mutate(&document.elements[idx])
+        var copy = document.elements[idx]
+        mutate(&copy)
+        document.elements[idx] = copy
         recomputeSearchMatches()
         bumpRevision()
     }
@@ -696,8 +698,11 @@ public final class BoardStore {
     public func updateSelectedElements(recordUndo: Bool = true, _ mutate: (inout CanvasElement) -> Void) {
         guard !selectedIDs.isEmpty else { return }
         if recordUndo { pushUndoSnapshot() }
-        for idx in document.elements.indices where selectedIDs.contains(document.elements[idx].id) {
-            mutate(&document.elements[idx])
+        let targetIndices = document.elements.indices.filter { selectedIDs.contains(document.elements[$0].id) }
+        for idx in targetIndices {
+            var copy = document.elements[idx]
+            mutate(&copy)
+            document.elements[idx] = copy
         }
         recomputeSearchMatches()
         bumpRevision()
