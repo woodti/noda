@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import NodaCore
 import SwiftUI
 
@@ -11,6 +12,7 @@ struct SettingsView: View {
     @State private var isCheckingUpdate = false
     @State private var updateResult: UpdateCheckResult?
     @State private var copiedBrewCommand = false
+    @State private var showTelegramQR = false
 
     var body: some View {
         TabView {
@@ -218,6 +220,17 @@ struct SettingsView: View {
                         Label("加入 Telegram 交流群", systemImage: "paperplane")
                     }
                     .buttonStyle(.bordered)
+
+                    Button {
+                        showTelegramQR.toggle()
+                    } label: {
+                        Image(systemName: "qrcode")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("扫码加入 Telegram 交流群")
+                    .popover(isPresented: $showTelegramQR, arrowEdge: .bottom) {
+                        telegramQRPopover
+                    }
                 }
 
                 HStack(spacing: 10) {
@@ -308,6 +321,37 @@ struct SettingsView: View {
                 aiTestMessage = err.localizedDescription
             }
         }
+    }
+
+    private var telegramQRPopover: some View {
+        VStack(spacing: 8) {
+            if let qrImage = generateQRCode(for: "https://t.me/noda_mac") {
+                Image(nsImage: qrImage)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 148, height: 148)
+                    .padding(8)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            Text("扫码加入 Telegram 交流群")
+                .font(.caption.weight(.semibold))
+            Text("t.me/noda_mac")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+        }
+        .padding(14)
+    }
+
+    private func generateQRCode(for string: String) -> NSImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator"),
+              let data = string.data(using: .utf8) else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let ctx = CIContext()
+        guard let cg = ctx.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: 160, height: 160))
     }
 
     private func runUpdateCheck() {

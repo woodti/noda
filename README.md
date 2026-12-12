@@ -243,5 +243,11 @@ open dist/Noda.app
 
 <div align="center">
   <br />
+  <a href="https://t.me/noda_mac">
+    <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="扫码加入诺达画板 Telegram 交流群" />
+  </a>
+  <br />
+  <sub>扫码或点击加入 <a href="https://t.me/noda_mac">Telegram 交流群（t.me/noda_mac）</a></sub>
+  <br /><br />
   <sub>如果诺达画板帮你画出了一张满意的架构图或导图，欢迎点一个 <b>⭐ Star</b> 支持纯原生 macOS 开源软件！</sub>
 </div>
