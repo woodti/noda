@@ -12,11 +12,11 @@ public enum SearchResultCategory: String, Codable, CaseIterable, Sendable, Ident
 
     public var chineseName: String {
         switch self {
-        case .all: return "全部"
-        case .node: return "图形"
-        case .mindMap: return "导图"
-        case .table: return "表格"
-        case .note: return "备注"
+        case .all: return L10n.t("全部")
+        case .node: return L10n.t("图形")
+        case .mindMap: return L10n.t("导图")
+        case .table: return L10n.t("表格")
+        case .note: return L10n.t("备注")
         }
     }
 
@@ -142,7 +142,7 @@ public struct BoardSearchIndex: Sendable {
                 elementID: nil,
                 elementKind: nil,
                 category: .all,
-                badge: "画板",
+                badge: L10n.t("画板"),
                 primaryText: document.title,
                 notesText: folderPath,
                 tableCells: [],
@@ -169,11 +169,11 @@ public struct BoardSearchIndex: Sendable {
                 let badge: String
                 switch el.kind {
                 case .mindMapNode:
-                    cat = .mindMap; badge = "导图"
+                    cat = .mindMap; badge = L10n.t("导图")
                 case .table:
-                    cat = .table; badge = "表格"
+                    cat = .table; badge = L10n.t("表格")
                 case .stickyNote:
-                    cat = .note; badge = "便签"
+                    cat = .note; badge = L10n.t("便签")
                 default:
                     cat = !el.notes.isEmpty && el.text.isEmpty ? .note : .node
                     badge = el.kind.chineseName
@@ -371,7 +371,7 @@ public struct BoardSearchIndex: Sendable {
                 if !parsed.requiredRoles.isEmpty { score += 30 }
 
                 let snippet = buildSnippet(for: entry, tokens: parsed.textTokens, matchedViaNotesOnly: matchedViaNotesOnly)
-                let badge = matchedViaNotesOnly && entry.category != .note ? "备注" : entry.badge
+                let badge = matchedViaNotesOnly && entry.category != .note ? L10n.t("备注") : entry.badge
 
                 hits.append(
                     SearchHit(

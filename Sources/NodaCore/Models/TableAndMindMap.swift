@@ -9,9 +9,9 @@ public enum MindMapLayoutStyle: String, Codable, CaseIterable, Sendable, Identif
 
     public var chineseName: String {
         switch self {
-        case .balanced: return "左右平衡"
-        case .rightTree: return "右侧展开"
-        case .downTree: return "向下组织"
+        case .balanced: return L10n.t("左右平衡")
+        case .rightTree: return L10n.t("右侧展开")
+        case .downTree: return L10n.t("向下组织")
         }
     }
 }
@@ -61,12 +61,14 @@ public struct TableData: Codable, Hashable, Sendable {
         return weights.map { max($0, 0.15) / sum }
     }
 
-    public static let defaultRows: [[String]] = [
-        ["模块", "负责人", "状态", "备注"],
-        ["渲染引擎", "Core", "已完成", "手绘 / 架构双风格"],
-        ["AI & Skills", "AI", "进行中", "DeepSeek Flash"],
-        ["思维导图 & 表格", "UX", "已上线", "支持快捷编辑"],
-    ]
+    public static var defaultRows: [[String]] {
+        [
+            [L10n.t("模块"), L10n.t("负责人"), L10n.t("状态"), L10n.t("备注")],
+            [L10n.t("渲染引擎"), "Core", L10n.t("已完成"), L10n.t("手绘 / 架构双风格")],
+            ["AI & Skills", "AI", L10n.t("进行中"), "DeepSeek Flash"],
+            [L10n.t("思维导图 & 表格"), "UX", L10n.t("已上线"), L10n.t("支持快捷编辑")],
+        ]
+    }
 
     public var rowCount: Int { rows.count }
     public var colCount: Int { rows.map(\.count).max() ?? 1 }
@@ -106,7 +108,7 @@ public struct TableData: Codable, Hashable, Sendable {
         let idx = colCount + 1
         for r in rows.indices {
             if r == 0 && hasHeaderRow {
-                rows[r].append(header.isEmpty ? "列 \(idx)" : header)
+                rows[r].append(header.isEmpty ? L10n.f("列 %d", idx) : header)
             } else {
                 rows[r].append("")
             }

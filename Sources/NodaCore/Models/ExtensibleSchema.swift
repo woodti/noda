@@ -72,20 +72,20 @@ public enum SemanticRole: String, Codable, CaseIterable, Sendable, Identifiable 
 
     public var chineseName: String {
         switch self {
-        case .client: return "客户端"
-        case .gateway: return "网关 / 入口"
-        case .service: return "业务服务"
-        case .database: return "数据库"
-        case .cache: return "缓存"
-        case .queue: return "消息队列"
+        case .client: return L10n.t("客户端")
+        case .gateway: return L10n.t("网关 / 入口")
+        case .service: return L10n.t("业务服务")
+        case .database: return L10n.t("数据库")
+        case .cache: return L10n.t("缓存")
+        case .queue: return L10n.t("消息队列")
         case .aiAgent: return "AI / Agent"
-        case .decision: return "决策分支"
-        case .external: return "外部系统"
-        case .group: return "分层分组"
-        case .topic: return "导图主题"
-        case .dataTable: return "数据表格"
-        case .note: return "批注便签"
-        case .custom: return "自定义"
+        case .decision: return L10n.t("决策分支")
+        case .external: return L10n.t("外部系统")
+        case .group: return L10n.t("分层分组")
+        case .topic: return L10n.t("导图主题")
+        case .dataTable: return L10n.t("数据表格")
+        case .note: return L10n.t("批注便签")
+        case .custom: return L10n.t("自定义")
         }
     }
 

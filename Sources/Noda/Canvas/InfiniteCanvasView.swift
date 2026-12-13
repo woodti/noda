@@ -213,54 +213,54 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         if !store.selectedIDs.isEmpty {
             if store.selectedIDs.count == 1, let id = store.selectedIDs.first, let el = store.document.element(withID: id) {
                 if el.kind == .mindMapNode {
-                    addMenuItem(menu, "＋ 添加子节点 (Tab)", #selector(contextMindMapAddChild))
-                    addMenuItem(menu, "＋ 添加同级节点 (⌘↩)", #selector(contextMindMapAddSibling))
-                    addMenuItem(menu, el.isMindMapCollapsed ? "展开分支" : "收起分支", #selector(contextMindMapToggleCollapse))
-                    addMenuItem(menu, "复制导图为 Markdown 大纲", #selector(contextMindMapExportMD))
+                    addMenuItem(menu, L10n.t("＋ 添加子节点 (Tab)"), #selector(contextMindMapAddChild))
+                    addMenuItem(menu, L10n.t("＋ 添加同级节点 (⌘↩)"), #selector(contextMindMapAddSibling))
+                    addMenuItem(menu, el.isMindMapCollapsed ? L10n.t("展开分支") : L10n.t("收起分支"), #selector(contextMindMapToggleCollapse))
+                    addMenuItem(menu, L10n.t("复制导图为 Markdown 大纲"), #selector(contextMindMapExportMD))
                     menu.addItem(.separator())
                 } else if el.kind == .table {
-                    addMenuItem(menu, "＋ 添加行", #selector(contextTableAddRow))
-                    addMenuItem(menu, "＋ 添加列", #selector(contextTableAddCol))
-                    addMenuItem(menu, "复制为 Markdown 表格", #selector(contextTableExportMD))
+                    addMenuItem(menu, L10n.t("＋ 添加行"), #selector(contextTableAddRow))
+                    addMenuItem(menu, L10n.t("＋ 添加列"), #selector(contextTableAddCol))
+                    addMenuItem(menu, L10n.t("复制为 Markdown 表格"), #selector(contextTableExportMD))
                     menu.addItem(.separator())
                 }
 
                 if el.kind != .image && el.kind != .table {
-                    addMenuItem(menu, "编辑文字", #selector(contextEditText))
+                    addMenuItem(menu, L10n.t("编辑文字"), #selector(contextEditText))
                 }
                 if !el.text.isEmpty {
-                    addMenuItem(menu, "✨ AI 拆解此节点为子架构", #selector(contextAIExpand))
+                    addMenuItem(menu, L10n.t("✨ AI 拆解此节点为子架构"), #selector(contextAIExpand))
                 }
             }
             menu.addItem(.separator())
-            addMenuItem(menu, "复制 (⌘C)", #selector(contextCopy))
-            addMenuItem(menu, "拷贝副本 (⌘D)", #selector(contextDuplicate))
+            addMenuItem(menu, L10n.t("复制 (⌘C)"), #selector(contextCopy))
+            addMenuItem(menu, L10n.t("拷贝副本 (⌘D)"), #selector(contextDuplicate))
             menu.addItem(.separator())
-            addMenuItem(menu, "置于顶层", #selector(contextBringFront))
-            addMenuItem(menu, "置于底层", #selector(contextSendBack))
+            addMenuItem(menu, L10n.t("置于顶层"), #selector(contextBringFront))
+            addMenuItem(menu, L10n.t("置于底层"), #selector(contextSendBack))
 
             if store.selectedIDs.count >= 2 {
-                addMenuItem(menu, "组合元素 (⌘G)", #selector(contextGroup))
+                addMenuItem(menu, L10n.t("组合元素 (⌘G)"), #selector(contextGroup))
             }
             if store.selectedElements.contains(where: { $0.groupID != nil }) {
-                addMenuItem(menu, "取消组合 (⇧⌘G)", #selector(contextUngroup))
+                addMenuItem(menu, L10n.t("取消组合 (⇧⌘G)"), #selector(contextUngroup))
             }
-            let lockTitle = store.selectedElements.contains(where: { !$0.isLocked }) ? "锁定位置 (⌘L)" : "解锁位置 (⌘L)"
+            let lockTitle = store.selectedElements.contains(where: { !$0.isLocked }) ? L10n.t("锁定位置 (⌘L)") : L10n.t("解锁位置 (⌘L)")
             addMenuItem(menu, lockTitle, #selector(contextToggleLock))
             menu.addItem(.separator())
-            addMenuItem(menu, "删除", #selector(contextDelete))
+            addMenuItem(menu, L10n.t("删除"), #selector(contextDelete))
         } else {
-            addMenuItem(menu, "粘贴到此处 (⌘V)", #selector(contextPasteHere))
-            addMenuItem(menu, "在此添加便签", #selector(contextAddStickyHere))
-            addMenuItem(menu, "在此创建思维导图 (M)", #selector(contextAddMindMapHere))
-            addMenuItem(menu, "在此插入表格 (G)", #selector(contextAddTableHere))
+            addMenuItem(menu, L10n.t("粘贴到此处 (⌘V)"), #selector(contextPasteHere))
+            addMenuItem(menu, L10n.t("在此添加便签"), #selector(contextAddStickyHere))
+            addMenuItem(menu, L10n.t("在此创建思维导图 (M)"), #selector(contextAddMindMapHere))
+            addMenuItem(menu, L10n.t("在此插入表格 (G)"), #selector(contextAddTableHere))
             menu.addItem(.separator())
-            addMenuItem(menu, "✨ AI & Skills 架构工作室…", #selector(contextOpenAI))
-            addMenuItem(menu, "✨ AI 总结当前画布为便签", #selector(contextAIExplain))
-            addMenuItem(menu, "一键整齐自动排版 (⇧⌘L)", #selector(contextAutoLayout))
+            addMenuItem(menu, L10n.t("✨ AI & Skills 架构工作室…"), #selector(contextOpenAI))
+            addMenuItem(menu, L10n.t("✨ AI 总结当前画布为便签"), #selector(contextAIExplain))
+            addMenuItem(menu, L10n.t("一键整齐自动排版 (⇧⌘L)"), #selector(contextAutoLayout))
             menu.addItem(.separator())
-            addMenuItem(menu, "复制画布为 2× PNG (⇧⌘C)", #selector(contextCopyPNG))
-            addMenuItem(menu, "适配全部内容 (⇧1)", #selector(contextZoomFit))
+            addMenuItem(menu, L10n.t("复制画布为 2× PNG (⇧⌘C)"), #selector(contextCopyPNG))
+            addMenuItem(menu, L10n.t("适配全部内容 (⇧1)"), #selector(contextZoomFit))
         }
         return menu
     }

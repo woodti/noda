@@ -20,15 +20,17 @@ struct FloatingSelectionBarView: View {
         return active.kind != .image && active.kind != .freehand
     }
 
-    private let fontPresets: [(label: String, size: Double)] = [
-        ("极小", 12),
-        ("小", 14),
-        ("正文", 16),
-        ("副标题", 20),
-        ("标题", 26),
-        ("大标题", 36),
-        ("海报", 48),
-    ]
+    private var fontPresets: [(label: String, size: Double)] {
+        [
+            (L10n.t("极小"), 12),
+            (L10n.t("小"), 14),
+            (L10n.t("正文"), 16),
+            (L10n.t("副标题"), 20),
+            (L10n.t("标题"), 26),
+            (L10n.t("大标题"), 36),
+            (L10n.t("海报"), 48),
+        ]
+    }
 
     var body: some View {
         if let active {
@@ -41,7 +43,7 @@ struct FloatingSelectionBarView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "character.cursor.ibeam")
-                                Text(isEditing ? "编辑中" : "编辑文字")
+                                Text(isEditing ? L10n.t("编辑中") : L10n.t("编辑文字"))
                             }
                             .font(.system(size: 11.5, weight: .medium))
                             .padding(.horizontal, 8)
@@ -52,7 +54,7 @@ struct FloatingSelectionBarView: View {
                             .foregroundStyle(isEditing ? .white : .primary)
                         }
                         .buttonStyle(.plain)
-                        .help("直接编辑文字（也可双击或按 Enter）")
+                        .help(L10n.t("直接编辑文字（也可双击或按 Enter）"))
 
                         Divider().frame(height: 16)
                     }
@@ -69,7 +71,7 @@ struct FloatingSelectionBarView: View {
                                 .frame(width: 18, height: 18)
                         }
                         .buttonStyle(.plain)
-                        .help(active.kind == .text ? "文字颜色" : "描边与文字颜色")
+                        .help(active.kind == .text ? L10n.t("文字颜色") : L10n.t("描边与文字颜色"))
                         .popover(isPresented: $showStrokePopover, arrowEdge: .bottom) {
                             quickColorPopover(colors: CanvasColor.strokePalette, current: active.strokeColor) { col in
                                 store.defaultStrokeColor = col
@@ -99,7 +101,7 @@ struct FloatingSelectionBarView: View {
                             .frame(width: 18, height: 18)
                         }
                         .buttonStyle(.plain)
-                        .help("填充颜色")
+                        .help(L10n.t("填充颜色"))
                         .popover(isPresented: $showFillPopover, arrowEdge: .bottom) {
                             quickColorPopover(colors: CanvasColor.fillPalette, current: active.fillColor) { col in
                                 store.defaultFillColor = col
@@ -122,7 +124,7 @@ struct FloatingSelectionBarView: View {
                                     .frame(width: 22, height: 22)
                             }
                             .buttonStyle(.plain)
-                            .help("减小字号 (⇧⌘-)")
+                            .help(L10n.t("减小字号 (⇧⌘-)"))
 
                             Button {
                                 showFontSizePopover.toggle()
@@ -134,7 +136,7 @@ struct FloatingSelectionBarView: View {
                                     .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
                             }
                             .buttonStyle(.plain)
-                            .help("点击选择字号大小")
+                            .help(L10n.t("点击选择字号大小"))
                             .popover(isPresented: $showFontSizePopover, arrowEdge: .bottom) {
                                 fontSizePopover(currentSize: active.fontSize)
                             }
@@ -147,7 +149,7 @@ struct FloatingSelectionBarView: View {
                                     .frame(width: 22, height: 22)
                             }
                             .buttonStyle(.plain)
-                            .help("增大字号 (⇧⌘=)")
+                            .help(L10n.t("增大字号 (⇧⌘=)"))
                         }
 
                         Button {
@@ -163,7 +165,7 @@ struct FloatingSelectionBarView: View {
                                 .foregroundStyle(active.isBold ? .white : .primary)
                         }
                         .buttonStyle(.plain)
-                        .help("加粗 (⌘B)")
+                        .help(L10n.t("加粗 (⌘B)"))
 
                         Button {
                             showTypographyPopover.toggle()
@@ -173,7 +175,7 @@ struct FloatingSelectionBarView: View {
                                 .frame(width: 24, height: 22)
                         }
                         .buttonStyle(.plain)
-                        .help("字体与对齐方式")
+                        .help(L10n.t("字体与对齐方式"))
                         .popover(isPresented: $showTypographyPopover, arrowEdge: .bottom) {
                             typographyPopover(active: active)
                         }
@@ -183,38 +185,38 @@ struct FloatingSelectionBarView: View {
                     if store.selectedIDs.count == 1 && active.kind == .mindMapNode {
                         Divider().frame(height: 16)
                         Button { _ = store.addMindMapChild(to: active.id) } label: {
-                            Label("子节点", systemImage: "plus")
+                            Label(L10n.t("子节点"), systemImage: "plus")
                                 .font(.system(size: 11.5, weight: .medium))
                         }
                         .buttonStyle(.plain)
-                        .help("添加子节点 (Tab)")
+                        .help(L10n.t("添加子节点 (Tab)"))
 
                         Button { _ = store.addMindMapSibling(of: active.id) } label: {
-                            Label("同级", systemImage: "arrow.turn.down.right")
+                            Label(L10n.t("同级"), systemImage: "arrow.turn.down.right")
                                 .font(.system(size: 11.5, weight: .medium))
                         }
                         .buttonStyle(.plain)
-                        .help("添加同级节点 (⌘↩)")
+                        .help(L10n.t("添加同级节点 (⌘↩)"))
 
                         Button { store.toggleMindMapCollapse(nodeID: active.id) } label: {
                             Image(systemName: active.isMindMapCollapsed ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                                 .font(.system(size: 11.5))
                         }
                         .buttonStyle(.plain)
-                        .help(active.isMindMapCollapsed ? "展开分支" : "收起分支")
+                        .help(active.isMindMapCollapsed ? L10n.t("展开分支") : L10n.t("收起分支"))
                     }
 
                     // 6. Contextual Table actions
                     if store.selectedIDs.count == 1 && active.kind == .table {
                         Divider().frame(height: 16)
                         Button { store.addTableRow(elementID: active.id) } label: {
-                            Label("加行", systemImage: "plus.rectangle.portrait")
+                            Label(L10n.t("加行"), systemImage: "plus.rectangle.portrait")
                                 .font(.system(size: 11.5, weight: .medium))
                         }
                         .buttonStyle(.plain)
 
                         Button { store.addTableColumn(elementID: active.id) } label: {
-                            Label("加列", systemImage: "plus.rectangle")
+                            Label(L10n.t("加列"), systemImage: "plus.rectangle")
                                 .font(.system(size: 11.5, weight: .medium))
                         }
                         .buttonStyle(.plain)
@@ -224,7 +226,7 @@ struct FloatingSelectionBarView: View {
                                 .font(.system(size: 11.5))
                         }
                         .buttonStyle(.plain)
-                        .help("复制为 Markdown 表格")
+                        .help(L10n.t("复制为 Markdown 表格"))
                     }
 
                     // 7. Contextual Connector routing
@@ -234,13 +236,14 @@ struct FloatingSelectionBarView: View {
                             get: { active.routing },
                             set: { r in store.updateSelectedElements { $0.routing = r } }
                         )) {
-                            Text("曲线").tag(ConnectorRouting.curved)
-                            Text("正交").tag(ConnectorRouting.orthogonal)
-                            Text("直线").tag(ConnectorRouting.straight)
+                            Text(L10n.t("曲线")).tag(ConnectorRouting.curved)
+                            Text(L10n.t("正交")).tag(ConnectorRouting.orthogonal)
+                            Text(L10n.t("直线")).tag(ConnectorRouting.straight)
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(width: 122)
+                        .frame(minWidth: 150)
+                        .fixedSize()
                     }
 
                     // 8. Multi-select quick align & group
@@ -250,19 +253,19 @@ struct FloatingSelectionBarView: View {
                             Image(systemName: "align.horizontal.center")
                         }
                         .buttonStyle(.plain)
-                        .help("水平居中对齐")
+                        .help(L10n.t("水平居中对齐"))
 
                         Button { store.alignSelected(.centerVertical) } label: {
                             Image(systemName: "align.vertical.center")
                         }
                         .buttonStyle(.plain)
-                        .help("垂直居中对齐")
+                        .help(L10n.t("垂直居中对齐"))
 
                         Button { store.groupSelectedElements() } label: {
                             Image(systemName: "square.on.square.intersection.dashed")
                         }
                         .buttonStyle(.plain)
-                        .help("组合 (⌘G)")
+                        .help(L10n.t("组合 (⌘G)"))
                     }
 
                     Divider().frame(height: 16)
@@ -273,7 +276,7 @@ struct FloatingSelectionBarView: View {
                             .font(.system(size: 12))
                     }
                     .buttonStyle(.plain)
-                    .help("拷贝副本 (⌘D / Option+拖动)")
+                    .help(L10n.t("拷贝副本 (⌘D / Option+拖动)"))
 
                     Button { store.toggleLockSelectedElements() } label: {
                         Image(systemName: active.isLocked ? "lock.fill" : "lock.open")
@@ -281,7 +284,7 @@ struct FloatingSelectionBarView: View {
                             .foregroundStyle(active.isLocked ? Color.orange : Color.primary)
                     }
                     .buttonStyle(.plain)
-                    .help("锁定 / 解锁 (⌘L)")
+                    .help(L10n.t("锁定 / 解锁 (⌘L)"))
 
                     if store.selectedIDs.count == 1 && !active.text.isEmpty {
                         Button { store.aiExpandSelectedNode() } label: {
@@ -290,7 +293,7 @@ struct FloatingSelectionBarView: View {
                                 .foregroundStyle(Color.accentColor)
                         }
                         .buttonStyle(.plain)
-                        .help("AI 拆解此节点为子架构")
+                        .help(L10n.t("AI 拆解此节点为子架构"))
                     }
 
                     Button {
@@ -301,7 +304,7 @@ struct FloatingSelectionBarView: View {
                             .foregroundStyle(store.isInspectorVisible ? Color.accentColor : Color.primary)
                     }
                     .buttonStyle(.plain)
-                    .help("展开/收起右侧完整属性面板")
+                    .help(L10n.t("展开/收起右侧完整属性面板"))
 
                     Button { store.deleteSelectedElements() } label: {
                         Image(systemName: "trash")
@@ -309,7 +312,7 @@ struct FloatingSelectionBarView: View {
                             .foregroundStyle(Color.red.opacity(0.85))
                     }
                     .buttonStyle(.plain)
-                    .help("删除 (⌫)")
+                    .help(L10n.t("删除 (⌫)"))
                 }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -322,7 +325,7 @@ struct FloatingSelectionBarView: View {
     private func fontSizePopover(currentSize: Double) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("字号大小")
+                Text(L10n.t("字号大小"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Text("\(Int(currentSize.rounded())) pt")
@@ -364,17 +367,17 @@ struct FloatingSelectionBarView: View {
                 }
             }
 
-            Text("提示：拖动纯文本框的四角手柄也可直接等比缩放字号")
+            Text(L10n.t("提示：拖动纯文本框的四角手柄也可直接等比缩放字号"))
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
         .padding(12)
-        .frame(width: 248)
+        .frame(width: 268)
     }
 
     private func typographyPopover(active: CanvasElement) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("字体风格")
+            Text(L10n.t("字体风格"))
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.secondary)
 
@@ -409,7 +412,7 @@ struct FloatingSelectionBarView: View {
 
             Divider()
 
-            Text("水平对齐")
+            Text(L10n.t("水平对齐"))
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.secondary)
 
@@ -425,7 +428,7 @@ struct FloatingSelectionBarView: View {
             .labelsHidden()
 
             if active.kind.isClosedShape && active.kind != .frame && active.kind != .table && active.kind != .image {
-                Text("垂直对齐")
+                Text(L10n.t("垂直对齐"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
 

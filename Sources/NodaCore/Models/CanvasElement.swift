@@ -16,8 +16,8 @@ public enum RenderStyle: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var chineseName: String {
         switch self {
-        case .sketchy: return "手绘风格"
-        case .architectural: return "精准架构"
+        case .sketchy: return L10n.t("手绘风格")
+        case .architectural: return L10n.t("精准架构")
         }
     }
 }
@@ -74,20 +74,20 @@ public enum ElementKind: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var chineseName: String {
         switch self {
-        case .rectangle: return "矩形"
-        case .roundedRectangle: return "圆角卡片"
-        case .ellipse: return "椭圆"
-        case .diamond: return "判断菱形"
-        case .database: return "数据库"
-        case .stickyNote: return "便签"
-        case .frame: return "分组框"
-        case .text: return "文本"
-        case .arrow: return "箭头连线"
-        case .line: return "直线"
-        case .freehand: return "自由画笔"
-        case .image: return "图片"
-        case .mindMapNode: return "思维导图节点"
-        case .table: return "表格"
+        case .rectangle: return L10n.t("矩形")
+        case .roundedRectangle: return L10n.t("圆角卡片")
+        case .ellipse: return L10n.t("椭圆")
+        case .diamond: return L10n.t("判断菱形")
+        case .database: return L10n.t("数据库")
+        case .stickyNote: return L10n.t("便签")
+        case .frame: return L10n.t("分组框")
+        case .text: return L10n.t("文本")
+        case .arrow: return L10n.t("箭头连线")
+        case .line: return L10n.t("直线")
+        case .freehand: return L10n.t("自由画笔")
+        case .image: return L10n.t("图片")
+        case .mindMapNode: return L10n.t("思维导图节点")
+        case .table: return L10n.t("表格")
         }
     }
 }
@@ -144,10 +144,10 @@ public enum TextFontFamily: String, Codable, CaseIterable, Sendable, Identifiabl
 
     public var chineseName: String {
         switch self {
-        case .auto: return "跟随风格"
-        case .handDrawn: return "手写体"
-        case .sans: return "无衬线"
-        case .mono: return "等宽代码"
+        case .auto: return L10n.t("跟随风格")
+        case .handDrawn: return L10n.t("手写体")
+        case .sans: return L10n.t("无衬线")
+        case .mono: return L10n.t("等宽代码")
         }
     }
 }
@@ -169,9 +169,9 @@ public enum TextVerticalAlignment: String, Codable, CaseIterable, Sendable, Iden
 
     public var chineseName: String {
         switch self {
-        case .top: return "顶部对齐"
-        case .middle: return "垂直居中"
-        case .bottom: return "底部对齐"
+        case .top: return L10n.t("顶部对齐")
+        case .middle: return L10n.t("垂直居中")
+        case .bottom: return L10n.t("底部对齐")
         }
     }
 }

@@ -13,7 +13,7 @@ public struct HistorySnapshot: Sendable {
     public var activePageID: UUID
     public var metadata: [String: JSONValue]
 
-    public init(from document: BoardDocument, actionName: String = "编辑") {
+    public init(from document: BoardDocument, actionName: String = L10n.t("编辑")) {
         self.actionName = actionName
         self.title = document.title
         self.renderStyle = document.renderStyle
@@ -51,7 +51,7 @@ public struct HistoryManager: Sendable {
     public var undoActionName: String? { undoStack.last?.actionName }
     public var redoActionName: String? { redoStack.last?.actionName }
 
-    public mutating func record(_ document: BoardDocument, actionName: String = "编辑") {
+    public mutating func record(_ document: BoardDocument, actionName: String = L10n.t("编辑")) {
         undoStack.append(HistorySnapshot(from: document, actionName: actionName))
         if undoStack.count > maxDepth {
             undoStack.removeFirst(undoStack.count - maxDepth)

@@ -13,13 +13,13 @@ public enum SkillCategory: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var chineseName: String {
         switch self {
-        case .architecture: return "系统架构"
+        case .architecture: return L10n.t("系统架构")
         case .aiAgent: return "AI & Agent"
-        case .product: return "产品流程"
-        case .database: return "数据建模"
-        case .brainstorm: return "思维导图"
-        case .engineering: return "工程排障"
-        case .custom: return "自定义"
+        case .product: return L10n.t("产品流程")
+        case .database: return L10n.t("数据建模")
+        case .brainstorm: return L10n.t("思维导图")
+        case .engineering: return L10n.t("工程排障")
+        case .custom: return L10n.t("自定义")
         }
     }
 }
@@ -35,6 +35,10 @@ public struct DiagramSkill: Codable, Hashable, Sendable, Identifiable {
     public var preferredStyle: RenderStyle?
     public var isBuiltIn: Bool
     public var sourcePath: String?
+
+    public var localizedName: String { isBuiltIn ? L10n.t(name) : name }
+    public var localizedSummary: String { isBuiltIn ? L10n.t(summary) : summary }
+    public var localizedPromptTemplate: String { isBuiltIn ? L10n.t(promptTemplate) : promptTemplate }
 
     public init(
         id: String = UUID().uuidString,
@@ -116,7 +120,7 @@ public struct DiagramSkill: Codable, Hashable, Sendable, Identifiable {
             name: meta["name"] ?? fallbackName,
             icon: meta["icon"] ?? "wand.and.stars",
             category: category,
-            summary: meta["description"] ?? "从本地 Markdown Skill 加载",
+            summary: meta["description"] ?? L10n.t("从本地 Markdown Skill 加载"),
             instructions: instructions.isEmpty ? content : instructions,
             promptTemplate: promptTemplate,
             preferredStyle: style,

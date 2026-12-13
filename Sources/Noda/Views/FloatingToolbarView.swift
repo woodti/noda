@@ -43,7 +43,7 @@ struct FloatingToolbarView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .help("图形（R 矩形 / U 圆角 / O 椭圆 / D 菱形 / B 数据库）")
+                    .help(L10n.t("图形（R 矩形 / U 圆角 / O 椭圆 / D 菱形 / B 数据库）"))
 
                     Button {
                         showShapePicker.toggle()
@@ -149,7 +149,7 @@ struct BottomOverlayBarsView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!store.canUndo)
-                    .help("撤销 (⌘Z)")
+                    .help(L10n.t("撤销 (⌘Z)"))
 
                     Button { store.redo() } label: {
                         Image(systemName: "arrow.uturn.forward")
@@ -157,7 +157,7 @@ struct BottomOverlayBarsView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!store.canRedo)
-                    .help("重做 (⇧⌘Z)")
+                    .help(L10n.t("重做 (⇧⌘Z)"))
 
                     Divider().frame(height: 15)
 
@@ -173,7 +173,7 @@ struct BottomOverlayBarsView: View {
                             .frame(minWidth: 40)
                     }
                     .buttonStyle(.plain)
-                    .help("重置缩放 (⌘0)")
+                    .help(L10n.t("重置缩放 (⌘0)"))
 
                     Button { store.zoom(by: 1.18) } label: {
                         Image(systemName: "plus")
@@ -186,7 +186,7 @@ struct BottomOverlayBarsView: View {
                             .frame(width: 24, height: 24)
                     }
                     .buttonStyle(.plain)
-                    .help("适配全部内容 (⌘1)")
+                    .help(L10n.t("适配全部内容 (⌘1)"))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -198,7 +198,7 @@ struct BottomOverlayBarsView: View {
                     ForEach(store.document.pages) { page in
                         let isActive = page.id == store.document.activePageID
                         if renamingPageID == page.id {
-                            TextField("页名", text: $renameDraft)
+                            TextField(L10n.t("页名"), text: $renameDraft)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 11.5, weight: .medium))
                                 .frame(width: 72)
@@ -224,17 +224,17 @@ struct BottomOverlayBarsView: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button("重命名") {
+                                Button(L10n.t("重命名")) {
                                     renameDraft = page.name
                                     renamingPageID = page.id
                                 }
-                                Button("复制当前页") {
+                                Button(L10n.t("复制当前页")) {
                                     store.selectPage(page.id)
                                     store.duplicateActivePage()
                                 }
                                 if store.document.pages.count > 1 {
                                     Divider()
-                                    Button("删除此页", role: .destructive) {
+                                    Button(L10n.t("删除此页"), role: .destructive) {
                                         store.deletePage(page.id)
                                     }
                                 }
@@ -250,7 +250,7 @@ struct BottomOverlayBarsView: View {
                             .frame(width: 22, height: 22)
                     }
                     .buttonStyle(.plain)
-                    .help("新建分页 (⌘T)")
+                    .help(L10n.t("新建分页 (⌘T)"))
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
@@ -280,17 +280,18 @@ struct BottomOverlayBarsView: View {
                 // Right: Style Switcher + Mermaid Glass Pill + Tinted Liquid Glass AI CTA Pill
                 HStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        Picker("渲染风格", selection: Binding(
+                        Picker(L10n.t("渲染风格"), selection: Binding(
                             get: { store.document.renderStyle },
                             set: { store.setRenderStyle($0) }
                         )) {
-                            Text("手绘").tag(RenderStyle.sketchy)
-                            Text("架构").tag(RenderStyle.architectural)
+                            Text(L10n.t("手绘")).tag(RenderStyle.sketchy)
+                            Text(L10n.t("架构")).tag(RenderStyle.architectural)
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 100)
-                        .help("切换 Excalidraw 手绘风 / Draw.io 精准架构风")
+                        .frame(minWidth: 118)
+                        .fixedSize()
+                        .help(L10n.t("切换 Excalidraw 手绘风 / Draw.io 精准架构风"))
 
                         Button {
                             store.isMermaidSheetVisible = true
@@ -301,7 +302,7 @@ struct BottomOverlayBarsView: View {
                                 .padding(.vertical, 4)
                         }
                         .buttonStyle(.plain)
-                        .help("Mermaid 双向工作室 (⇧⌘M)")
+                        .help(L10n.t("Mermaid 双向工作室 (⇧⌘M)"))
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -330,7 +331,7 @@ struct BottomOverlayBarsView: View {
                     .buttonStyle(.plain)
                     .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
                     .glassEffectID("bottom-ai", in: bottomGlassNS)
-                    .help("打开 AI & Skills 架构工作室 (⇧⌘A)")
+                    .help(L10n.t("打开 AI & Skills 架构工作室 (⇧⌘A)"))
                 }
             }
             .animation(.snappy(duration: 0.26), value: store.statusMessage)

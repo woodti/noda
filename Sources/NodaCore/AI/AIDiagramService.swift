@@ -13,7 +13,7 @@ public enum AIProviderKind: String, Codable, CaseIterable, Sendable, Identifiabl
     public var displayName: String {
         switch self {
         case .deepseekFlash: return "DeepSeek Flash"
-        case .appleIntelligence: return "Apple Intelligence (端侧)"
+        case .appleIntelligence: return L10n.t("Apple Intelligence (端侧)")
         case .customOpenAI: return "OpenAI-Compatible"
         }
     }
@@ -270,7 +270,7 @@ public enum AIDiagramService {
         """
         let (raw, _) = try await complete(systemPrompt: sys, userPrompt: prompt, settings: settings)
         guard let table = TableData.fromMarkdown(raw) else {
-            throw AIDiagramError.invalidResponse("未能解析出有效表格，请重试或换个描述。")
+            throw AIDiagramError.invalidResponse(L10n.t("未能解析出有效表格，请重试或换个描述。"))
         }
         return table
     }
@@ -279,8 +279,9 @@ public enum AIDiagramService {
         mermaid: String,
         settings: AISettings = .default
     ) async throws -> String {
+        let langName = L10n.currentLanguage.nativeDisplayName
         let sys = """
-        You are a concise staff architect. Summarize the given Mermaid diagram in Chinese using 3–5 crisp bullet points (max 140 Chinese characters total), suitable to place on a whiteboard sticky note. No markdown code fences.
+        You are a concise staff architect. Summarize the given Mermaid diagram in \(langName) using 3–5 crisp bullet points (concise, suitable to place on a whiteboard sticky note). No markdown code fences.
         """
         let (raw, _) = try await complete(systemPrompt: sys, userPrompt: mermaid, settings: settings)
         return raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -311,7 +312,7 @@ public enum AIDiagramService {
         switch settings.provider {
         case .deepseekFlash:
             guard let apiKey = resolvedDeepSeekAPIKey(override: settings.customAPIKey.isEmpty ? nil : settings.customAPIKey) else {
-                throw AIDiagramError.missingAPIKey("未找到 DeepSeek API Key，请检查 ~/.env 中的 DEEPSEEK_API 或在设置中填入。")
+                throw AIDiagramError.missingAPIKey(L10n.t("未找到 DeepSeek API Key，请检查 ~/.env 中的 DEEPSEEK_API 或在设置中填入。"))
             }
             let raw = try await callChatCompletions(
                 endpoint: settings.deepseekBaseURL,
@@ -335,7 +336,7 @@ public enum AIDiagramService {
             let normalizedEndpoint = normalizedChatCompletionsEndpoint(settings.customBaseURL)
             let isLocal = isLocalEndpoint(normalizedEndpoint)
             guard !key.isEmpty || isLocal else {
-                throw AIDiagramError.missingAPIKey("请在设置中填入自定义 API Key。")
+                throw AIDiagramError.missingAPIKey(L10n.t("请在设置中填入自定义 API Key。"))
             }
             let raw = try await callChatCompletions(
                 endpoint: normalizedEndpoint,
@@ -374,14 +375,14 @@ public enum AIDiagramService {
         switch settings.provider {
         case .appleIntelligence:
             if isAppleIntelligenceAvailable {
-                return .success("Apple Intelligence 端侧模型已就绪（本地离线可用）")
+                return .success(L10n.t("Apple Intelligence 端侧模型已就绪（本地离线可用）"))
             } else {
-                return .failure(AIDiagramError.appleIntelligenceUnavailable("当前设备未启用或不支持 Apple Intelligence，请切换 DeepSeek 或自定义接口。"))
+                return .failure(AIDiagramError.appleIntelligenceUnavailable(L10n.t("当前设备未启用或不支持 Apple Intelligence，请切换 DeepSeek 或自定义接口。")))
             }
 
         case .deepseekFlash:
             guard let apiKey = resolvedDeepSeekAPIKey(override: settings.customAPIKey.isEmpty ? nil : settings.customAPIKey) else {
-                return .failure(AIDiagramError.missingAPIKey("未检测到 DEEPSEEK_API，请检查 ~/.env 或填入覆盖 Key。"))
+                return .failure(AIDiagramError.missingAPIKey(L10n.t("未检测到 DEEPSEEK_API，请检查 ~/.env 或填入覆盖 Key。")))
             }
             do {
                 let endpoint = normalizedChatCompletionsEndpoint(settings.deepseekBaseURL)
@@ -395,7 +396,7 @@ public enum AIDiagramService {
                     timeout: 15
                 )
                 let ms = Int(Date().timeIntervalSince(start) * 1000)
-                return .success("连接成功 · DeepSeek (\(settings.deepseekModel)) · \(ms)ms")
+                return .success(L10n.f("连接成功 · DeepSeek (%@) · %dms", settings.deepseekModel, ms))
             } catch {
                 return .failure(error)
             }
@@ -404,7 +405,7 @@ public enum AIDiagramService {
             let endpoint = normalizedChatCompletionsEndpoint(settings.customBaseURL)
             let key = settings.customAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty || isLocalEndpoint(endpoint) else {
-                return .failure(AIDiagramError.missingAPIKey("请先填入 API Key（本地 localhost / Ollama 可留空）。"))
+                return .failure(AIDiagramError.missingAPIKey(L10n.t("请先填入 API Key（本地 localhost / Ollama 可留空）。")))
             }
             do {
                 _ = try await callChatCompletions(
@@ -417,7 +418,7 @@ public enum AIDiagramService {
                     timeout: 15
                 )
                 let ms = Int(Date().timeIntervalSince(start) * 1000)
-                return .success("连接成功 · \(settings.customModel) · \(ms)ms")
+                return .success(L10n.f("连接成功 · %@ · %dms", settings.customModel, ms))
             } catch {
                 return .failure(error)
             }
@@ -432,10 +433,10 @@ public enum AIDiagramService {
             let response = try await session.respond(to: Prompt(userPrompt))
             return response.content
         case .unavailable(let reason):
-            throw AIDiagramError.appleIntelligenceUnavailable("Apple Intelligence 不可用：\(reason)。请切换到 DeepSeek Flash。")
+            throw AIDiagramError.appleIntelligenceUnavailable(L10n.f("Apple Intelligence 不可用：%@。请切换到 DeepSeek Flash。", "\(reason)"))
         }
         #else
-        throw AIDiagramError.appleIntelligenceUnavailable("当前环境不支持 FoundationModels。")
+        throw AIDiagramError.appleIntelligenceUnavailable(L10n.t("当前环境不支持 FoundationModels。"))
         #endif
     }
 
@@ -450,7 +451,7 @@ public enum AIDiagramService {
     ) async throws -> String {
         let normalized = normalizedChatCompletionsEndpoint(endpoint)
         guard let url = URL(string: normalized) else {
-            throw AIDiagramError.networkFailure("无效的 API Endpoint: \(endpoint)")
+            throw AIDiagramError.networkFailure(L10n.f("无效的 API Endpoint: %@", endpoint))
         }
 
         struct ChatMessage: Encodable {
@@ -497,25 +498,27 @@ public enum AIDiagramService {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw AIDiagramError.networkFailure("未收到有效 HTTP 响应")
+            throw AIDiagramError.networkFailure(L10n.t("未收到有效 HTTP 响应"))
         }
 
         let decoded = try? JSONDecoder().decode(ChatResponse.self, from: data)
         if !(200...299).contains(http.statusCode) {
             let msg = decoded?.error?.message ?? String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
-            throw AIDiagramError.networkFailure("API 请求失败 (\(http.statusCode)): \(msg)")
+            throw AIDiagramError.networkFailure(L10n.f("API 请求失败 (%d): %@", http.statusCode, msg))
         }
 
         guard let content = decoded?.choices?.first?.message.content, !content.isEmpty else {
-            throw AIDiagramError.invalidResponse("模型返回内容为空")
+            throw AIDiagramError.invalidResponse(L10n.t("模型返回内容为空"))
         }
         return content
     }
 
-    public static let promptPresets: [(title: String, prompt: String)] = [
-        ("微服务电商架构", "画一个高并发微服务电商系统架构图，包含客户端、API网关、订单服务、支付服务、Redis缓存、Kafka消息队列和PostgreSQL数据库，按层级用subgraph分组"),
-        ("RAG AI Agent 流程", "画一个本地知识库 RAG Agent 工作流程图，包含文档切片、向量化入库、用户提问、语义检索、重排判断、LLM生成回答与引用溯源"),
-        ("用户登录鉴权流", "画一个包含 OAuth2、JWT、Refresh Token 和风控校验的用户登录流程图"),
-        ("macOS 本地应用架构", "画一个 Swift 原生 macOS 应用架构图：SwiftUI Liquid Glass UI 层、Canvas 渲染引擎、本地 JSON/Spotlight 存储层、AI 模型层"),
-    ]
+    public static var promptPresets: [(title: String, prompt: String)] {
+        [
+            (L10n.t("微服务电商架构"), L10n.t("画一个高并发微服务电商系统架构图，包含客户端、API网关、订单服务、支付服务、Redis缓存、Kafka消息队列和PostgreSQL数据库，按层级用subgraph分组")),
+            (L10n.t("RAG AI Agent 流程"), L10n.t("画一个本地知识库 RAG Agent 工作流程图，包含文档切片、向量化入库、用户提问、语义检索、重排判断、LLM生成回答与引用溯源")),
+            (L10n.t("用户登录鉴权流"), L10n.t("画一个包含 OAuth2、JWT、Refresh Token 和风控校验的用户登录流程图")),
+            (L10n.t("macOS 本地应用架构"), L10n.t("画一个 Swift 原生 macOS 应用架构图：SwiftUI Liquid Glass UI 层、Canvas 渲染引擎、本地 JSON/Spotlight 存储层、AI 模型层")),
+        ]
+    }
 }

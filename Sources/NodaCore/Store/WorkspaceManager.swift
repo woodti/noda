@@ -139,7 +139,7 @@ public final class WorkspaceManager: Sendable {
         try ensureWorkspaceDirectory()
         let clean = sanitizeFileName(name)
         guard !clean.isEmpty, !Self.reservedFolders.contains(clean) else {
-            throw NSError(domain: "NodaWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: "文件夹名称无效"])
+            throw NSError(domain: "NodaWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: L10n.t("文件夹名称无效")])
         }
         let parentURL = parentRelativePath.isEmpty
             ? rootURL
@@ -153,7 +153,7 @@ public final class WorkspaceManager: Sendable {
     public func renameFolder(at url: URL, to newName: String) throws -> URL {
         let clean = sanitizeFileName(newName)
         guard !clean.isEmpty, !Self.reservedFolders.contains(clean) else {
-            throw NSError(domain: "NodaWorkspace", code: 2, userInfo: [NSLocalizedDescriptionKey: "文件夹名称无效"])
+            throw NSError(domain: "NodaWorkspace", code: 2, userInfo: [NSLocalizedDescriptionKey: L10n.t("文件夹名称无效")])
         }
         let target = url.deletingLastPathComponent().appendingPathComponent(clean, isDirectory: true)
         guard target != url else { return url }
@@ -213,7 +213,7 @@ public final class WorkspaceManager: Sendable {
     public func duplicateBoard(at url: URL) throws -> URL {
         var doc = try load(from: url)
         doc.id = UUID()
-        doc.title = "\(doc.title) 副本"
+        doc.title = L10n.f("%@ 副本", doc.title)
         doc.updatedAt = Date()
         let folderRel = relativeFolderPath(forFile: url)
         return try save(doc, to: nil, inFolder: folderRel)
@@ -221,7 +221,7 @@ public final class WorkspaceManager: Sendable {
 
     public func defaultURL(for document: BoardDocument, inFolder folderPath: String = "") -> URL {
         let safeName = sanitizeFileName(document.title)
-        let prefix = safeName.isEmpty ? "画板" : String(safeName.prefix(40))
+        let prefix = safeName.isEmpty ? L10n.t("画板") : String(safeName.prefix(40))
         let shortID = String(document.id.uuidString.prefix(8))
         let dir = folderPath.isEmpty
             ? rootURL
@@ -288,7 +288,7 @@ public final class WorkspaceManager: Sendable {
                         pageID: doc.activePageID,
                         pageName: nil,
                         elementID: nil,
-                        snippet: "画板：\(doc.title)",
+                        snippet: L10n.f("画板：%@", doc.title),
                         elementKind: nil
                     )
                 )
@@ -306,9 +306,9 @@ public final class WorkspaceManager: Sendable {
                     if tableMatch, let table = el.tableData {
                         let matchedCells = table.rows.flatMap { $0 }.filter { $0.lowercased().contains(needle) }
                         let preview = matchedCells.isEmpty ? String(tableText.prefix(48)) : matchedCells.prefix(3).joined(separator: " · ")
-                        snippet = "表格：\(preview)"
+                        snippet = L10n.f("表格：%@", preview)
                     } else if notesMatch && !textMatch {
-                        snippet = "备注(\(el.text.prefix(12)))：\(el.notes.replacingOccurrences(of: "\n", with: " ").prefix(42))"
+                        snippet = L10n.f("备注(%@)：%@", String(el.text.prefix(12)), String(el.notes.replacingOccurrences(of: "\n", with: " ").prefix(42)))
                     } else if !el.text.isEmpty {
                         snippet = el.text.replacingOccurrences(of: "\n", with: " ")
                     } else {

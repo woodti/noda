@@ -238,7 +238,6 @@ open dist/Noda.app
 
 - 欢迎加入 [Telegram 交流群](https://t.me/noda_mac) 交流使用技巧、反馈建议或分享你编写的 `SKILL.md` 技能模板。
 - 欢迎提交 [Issue](https://github.com/woodti/noda/issues) 或 Pull Request 一起完善诺达画板。
-- 想了解内部模块与数据格式设计，可阅读 [架构文档](docs/ARCHITECTURE.md)。
 - 本项目基于 [MIT License](LICENSE) 开源。
 
 <div align="center">
