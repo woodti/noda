@@ -915,4 +915,45 @@ struct NodaCoreTests {
             }
         }
     }
+
+    @Test("DeepSeek API key supports manual entry with priority over .env and legacy migration")
+    func deepSeekManualAPIKeyResolutionAndMigration() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-ds-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let emptyEnv = tmpDir.appendingPathComponent("empty.env")
+        try "OTHER_KEY=123\n".write(to: emptyEnv, atomically: true, encoding: .utf8)
+
+        let filledEnv = tmpDir.appendingPathComponent("filled.env")
+        try "DEEPSEEK_API=\"sk-from-dotenv\"\n".write(to: filledEnv, atomically: true, encoding: .utf8)
+
+        // 1. Manual key works even when .env has no DEEPSEEK_API
+        var settings = AISettings.default
+        settings.deepseekAPIKey = "  sk-manual-key  "
+        #expect(AIDiagramService.deepSeekKeySource(settings: settings, dotEnvURL: emptyEnv) == .manual)
+        #expect(AIDiagramService.hasDeepSeekKey(settings: settings, dotEnvURL: emptyEnv))
+        #expect(AIDiagramService.resolvedDeepSeekAPIKey(settings: settings, dotEnvURL: emptyEnv) == "sk-manual-key")
+
+        // 2. Manual key takes precedence over .env
+        #expect(AIDiagramService.resolvedDeepSeekAPIKey(settings: settings, dotEnvURL: filledEnv) == "sk-manual-key")
+
+        // 3. Clearing manual key falls back cleanly to .env
+        settings.deepseekAPIKey = ""
+        #expect(AIDiagramService.deepSeekKeySource(settings: settings, dotEnvURL: filledEnv) == .environment)
+        #expect(AIDiagramService.resolvedDeepSeekAPIKey(settings: settings, dotEnvURL: filledEnv) == "sk-from-dotenv")
+
+        // 4. Persisted round-trip preserves separate deepseekAPIKey & customAPIKey
+        settings.deepseekAPIKey = "sk-ds-dedicated"
+        settings.customAPIKey = "sk-openai-dedicated"
+        let encoded = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AISettings.self, from: encoded)
+        #expect(decoded.deepseekAPIKey == "sk-ds-dedicated")
+        #expect(decoded.customAPIKey == "sk-openai-dedicated")
+
+        // 5. Legacy JSON without `deepseekAPIKey` migrates from `customAPIKey` when provider is deepseekFlash
+        let legacyJSON = #"{"provider":"deepseekFlash","customAPIKey":"sk-legacy-ds"}"#.data(using: .utf8)!
+        let migrated = try JSONDecoder().decode(AISettings.self, from: legacyJSON)
+        #expect(migrated.deepseekAPIKey == "sk-legacy-ds")
+    }
 }

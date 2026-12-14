@@ -65,6 +65,8 @@ public struct AISettings: Codable, Hashable, Sendable {
     public var provider: AIProviderKind
     public var deepseekBaseURL: String
     public var deepseekModel: String
+    /// Manually entered DeepSeek API Key (takes priority over env / `.env`; stored locally only).
+    public var deepseekAPIKey: String
     public var customBaseURL: String
     public var customModel: String
     public var customAPIKey: String
@@ -77,6 +79,7 @@ public struct AISettings: Codable, Hashable, Sendable {
         provider: AIProviderKind = .deepseekFlash,
         deepseekBaseURL: String = "https://api.deepseek.com/chat/completions",
         deepseekModel: String = "deepseek-flash",
+        deepseekAPIKey: String = "",
         customBaseURL: String = "https://api.openai.com/v1/chat/completions",
         customModel: String = "gpt-4o-mini",
         customAPIKey: String = "",
@@ -86,6 +89,7 @@ public struct AISettings: Codable, Hashable, Sendable {
         self.provider = provider
         self.deepseekBaseURL = deepseekBaseURL
         self.deepseekModel = deepseekModel
+        self.deepseekAPIKey = deepseekAPIKey
         self.customBaseURL = customBaseURL
         self.customModel = customModel
         self.customAPIKey = customAPIKey
@@ -101,6 +105,14 @@ public struct AISettings: Codable, Hashable, Sendable {
         customBaseURL = try c.decodeIfPresent(String.self, forKey: .customBaseURL) ?? "https://api.openai.com/v1/chat/completions"
         customModel = try c.decodeIfPresent(String.self, forKey: .customModel) ?? "gpt-4o-mini"
         customAPIKey = try c.decodeIfPresent(String.self, forKey: .customAPIKey) ?? ""
+        if let explicit = try c.decodeIfPresent(String.self, forKey: .deepseekAPIKey) {
+            deepseekAPIKey = explicit
+        } else if provider == .deepseekFlash && !customAPIKey.isEmpty {
+            // Migrate legacy manual DeepSeek override previously stored in `customAPIKey`.
+            deepseekAPIKey = customAPIKey
+        } else {
+            deepseekAPIKey = ""
+        }
         customSystemPrompt = try c.decodeIfPresent(String.self, forKey: .customSystemPrompt) ?? AISettings.defaultSystemPrompt
         temperature = try c.decodeIfPresent(Double.self, forKey: .temperature) ?? 0.3
     }
@@ -134,9 +146,39 @@ public struct AIDiagramResult: Sendable {
     }
 }
 
+public enum DeepSeekKeySource: Equatable, Sendable {
+    case manual
+    case environment
+    case missing
+}
+
 public enum AIDiagramService {
+    public static func deepSeekKeySource(
+        settings: AISettings,
+        dotEnvURL: URL? = nil
+    ) -> DeepSeekKeySource {
+        if !settings.deepseekAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .manual
+        }
+        if EnvConfigLoader.resolvedValue(forKeys: ["DEEPSEEK_API", "DEEPSEEK_API_KEY"], dotEnvURL: dotEnvURL) != nil {
+            return .environment
+        }
+        return .missing
+    }
+
     public static func hasDeepSeekKey(dotEnvURL: URL? = nil) -> Bool {
         resolvedDeepSeekAPIKey(override: nil, dotEnvURL: dotEnvURL) != nil
+    }
+
+    public static func hasDeepSeekKey(settings: AISettings, dotEnvURL: URL? = nil) -> Bool {
+        deepSeekKeySource(settings: settings, dotEnvURL: dotEnvURL) != .missing
+    }
+
+    public static func resolvedDeepSeekAPIKey(settings: AISettings, dotEnvURL: URL? = nil) -> String? {
+        resolvedDeepSeekAPIKey(
+            override: settings.deepseekAPIKey.isEmpty ? nil : settings.deepseekAPIKey,
+            dotEnvURL: dotEnvURL
+        )
     }
 
     public static func resolvedDeepSeekAPIKey(override: String? = nil, dotEnvURL: URL? = nil) -> String? {
@@ -311,8 +353,8 @@ public enum AIDiagramService {
     ) async throws -> (String, String) {
         switch settings.provider {
         case .deepseekFlash:
-            guard let apiKey = resolvedDeepSeekAPIKey(override: settings.customAPIKey.isEmpty ? nil : settings.customAPIKey) else {
-                throw AIDiagramError.missingAPIKey(L10n.t("未找到 DeepSeek API Key，请检查 ~/.env 中的 DEEPSEEK_API 或在设置中填入。"))
+            guard let apiKey = resolvedDeepSeekAPIKey(settings: settings) else {
+                throw AIDiagramError.missingAPIKey(L10n.t("未找到 DeepSeek API Key，请直接手动输入或配置 ~/.env 中的 DEEPSEEK_API。"))
             }
             let raw = try await callChatCompletions(
                 endpoint: settings.deepseekBaseURL,
@@ -381,8 +423,8 @@ public enum AIDiagramService {
             }
 
         case .deepseekFlash:
-            guard let apiKey = resolvedDeepSeekAPIKey(override: settings.customAPIKey.isEmpty ? nil : settings.customAPIKey) else {
-                return .failure(AIDiagramError.missingAPIKey(L10n.t("未检测到 DEEPSEEK_API，请检查 ~/.env 或填入覆盖 Key。")))
+            guard let apiKey = resolvedDeepSeekAPIKey(settings: settings) else {
+                return .failure(AIDiagramError.missingAPIKey(L10n.t("未检测到环境变量 DEEPSEEK_API，请直接手动输入 DeepSeek API Key。")))
             }
             do {
                 let endpoint = normalizedChatCompletionsEndpoint(settings.deepseekBaseURL)
