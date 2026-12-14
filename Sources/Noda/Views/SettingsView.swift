@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var isTestingAI = false
     @State private var aiTestMessage: String?
     @State private var aiTestSucceeded = false
+    @State private var showDeepSeekKey = false
 
     @State private var isCheckingUpdate = false
     @State private var updateResult: UpdateCheckResult?
@@ -119,17 +120,54 @@ struct SettingsView: View {
                 }
 
                 if store.aiSettings.provider == .deepseekFlash {
+                    let keySource = AIDiagramService.deepSeekKeySource(settings: store.aiSettings)
                     LabeledContent(L10n.t("密钥来源")) {
                         Label(
-                            AIDiagramService.hasDeepSeekKey() ? L10n.t("已从 ~/.env 或 ./.env 读取 DEEPSEEK_API") : L10n.t("未检测到 DEEPSEEK_API"),
-                            systemImage: AIDiagramService.hasDeepSeekKey() ? "checkmark.circle.fill" : "exclamationmark.triangle"
+                            keySource == .manual
+                                ? L10n.t("已使用手动输入的 DeepSeek API Key（仅存本机）")
+                                : (keySource == .environment
+                                    ? L10n.t("已自动读取环境变量 / ~/.env 中的 DEEPSEEK_API")
+                                    : L10n.t("未检测到环境变量 DEEPSEEK_API，可直接手动输入")),
+                            systemImage: keySource == .missing ? "exclamationmark.triangle" : "checkmark.circle.fill"
                         )
-                        .foregroundStyle(AIDiagramService.hasDeepSeekKey() ? .green : .orange)
+                        .foregroundStyle(keySource == .missing ? .orange : .green)
                         .font(.caption)
                     }
                     TextField(L10n.t("模型名称"), text: $store.aiSettings.deepseekModel)
                     TextField("API Endpoint", text: $store.aiSettings.deepseekBaseURL)
-                    SecureField(L10n.t("覆盖 Key（可选，留空读 .env）"), text: $store.aiSettings.customAPIKey)
+                    LabeledContent("DeepSeek API Key") {
+                        HStack(spacing: 6) {
+                            Group {
+                                if showDeepSeekKey {
+                                    TextField(L10n.t("输入 sk-...（留空自动读取环境变量 / .env）"), text: $store.aiSettings.deepseekAPIKey)
+                                } else {
+                                    SecureField(L10n.t("输入 sk-...（留空自动读取环境变量 / .env）"), text: $store.aiSettings.deepseekAPIKey)
+                                }
+                            }
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12, design: .monospaced))
+
+                            Button {
+                                showDeepSeekKey.toggle()
+                            } label: {
+                                Image(systemName: showDeepSeekKey ? "eye.slash" : "eye")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(showDeepSeekKey ? L10n.t("隐藏密钥") : L10n.t("显示密钥"))
+
+                            if !store.aiSettings.deepseekAPIKey.isEmpty {
+                                Button(L10n.t("清除")) {
+                                    store.aiSettings.deepseekAPIKey = ""
+                                    store.persistAISettings()
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                    Text(L10n.t("优先使用手动输入的 Key，仅保存在本机；留空则自动读取 ~/.env 中的 DEEPSEEK_API。"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 } else if store.aiSettings.provider == .appleIntelligence {
                     LabeledContent(L10n.t("端侧模型状态")) {
                         Text(AIDiagramService.isAppleIntelligenceAvailable ? L10n.t("可用（完全本地离线）") : L10n.t("当前设备未启用"))

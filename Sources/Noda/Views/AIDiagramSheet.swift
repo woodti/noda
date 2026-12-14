@@ -44,9 +44,11 @@ struct AIDiagramSheet: View {
     @State private var errorMessage: String?
     @State private var providerBadge: String?
     @State private var editingSkill: DiagramSkill?
+    @State private var inlineDeepSeekKeyDraft: String = ""
+    @State private var showDeepSeekKey: Bool = false
 
-    private var hasEnvDeepSeekKey: Bool {
-        AIDiagramService.hasDeepSeekKey()
+    private var deepSeekKeySource: DeepSeekKeySource {
+        AIDiagramService.deepSeekKeySource(settings: store.aiSettings)
     }
 
     var body: some View {
@@ -80,17 +82,25 @@ struct AIDiagramSheet: View {
                 .controlSize(.small)
                 .help(L10n.t("复制 Token 优化后的当前画布语义图谱 JSON"))
 
-                // Live provider pill
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(providerReady ? Color.green : Color.orange)
-                        .frame(width: 7, height: 7)
-                    Text(providerStatusLabel)
-                        .font(.system(size: 11.5, weight: .medium))
+                // Live provider pill (click to jump directly to Model Config)
+                Button {
+                    withAnimation(.snappy) {
+                        leftTab = .model
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(providerReady ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                        Text(providerStatusLabel)
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.primary.opacity(0.06), in: Capsule())
+                .buttonStyle(.plain)
+                .help(L10n.t("点击打开模型与 API Key 配置"))
 
                 Button {
                     dismiss()
@@ -149,6 +159,57 @@ struct AIDiagramSheet: View {
                         Toggle(L10n.t("应用 Skill 画风"), isOn: $applySkillStyle)
                             .font(.system(size: 11))
                             .fixedSize()
+                    }
+
+                    // Inline DeepSeek API Key quick entry when env / .env is missing
+                    if store.aiSettings.provider == .deepseekFlash && deepSeekKeySource == .missing {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "key.fill")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(.orange)
+                                Text(L10n.t("未检测到环境变量 DEEPSEEK_API，可直接手动输入 DeepSeek API Key（仅存本机）"))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.primary)
+                            }
+                            HStack(spacing: 8) {
+                                Group {
+                                    if showDeepSeekKey {
+                                        TextField("sk-...", text: $inlineDeepSeekKeyDraft)
+                                    } else {
+                                        SecureField("sk-...", text: $inlineDeepSeekKeyDraft)
+                                    }
+                                }
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12, design: .monospaced))
+                                .onSubmit {
+                                    saveInlineDeepSeekKey()
+                                }
+
+                                Button {
+                                    showDeepSeekKey.toggle()
+                                } label: {
+                                    Image(systemName: showDeepSeekKey ? "eye.slash" : "eye")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help(showDeepSeekKey ? L10n.t("隐藏密钥") : L10n.t("显示密钥"))
+
+                                Button(L10n.t("保存并使用")) {
+                                    saveInlineDeepSeekKey()
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(inlineDeepSeekKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }
+                        .padding(10)
+                        .background(Color.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+                        )
                     }
 
                     // Active skills chips
@@ -564,19 +625,52 @@ struct AIDiagramSheet: View {
 
                 if store.aiSettings.provider == .deepseekFlash {
                     Label(
-                        hasEnvDeepSeekKey ? L10n.t("已自动读取 ~/.env 中的 DEEPSEEK_API") : L10n.t("未在 ~/.env 中检测到 DEEPSEEK_API"),
-                        systemImage: hasEnvDeepSeekKey ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
+                        deepSeekStatusText,
+                        systemImage: deepSeekKeySource == .missing ? "exclamationmark.triangle.fill" : "checkmark.seal.fill"
                     )
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(hasEnvDeepSeekKey ? Color.green : Color.orange)
+                    .foregroundStyle(deepSeekKeySource == .missing ? Color.orange : Color.green)
 
                     labeledField("Model", text: $store.aiSettings.deepseekModel, placeholder: "deepseek-flash")
                     labeledField("Endpoint", text: $store.aiSettings.deepseekBaseURL, placeholder: "https://api.deepseek.com/chat/completions")
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.t("手动覆盖 Key（可选）")).font(.caption).foregroundStyle(.secondary)
-                        SecureField(L10n.t("留空自动使用 ~/.env 的 DEEPSEEK_API"), text: $store.aiSettings.customAPIKey)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(L10n.t("DeepSeek API Key")).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            if !store.aiSettings.deepseekAPIKey.isEmpty {
+                                Button(L10n.t("清除")) {
+                                    store.aiSettings.deepseekAPIKey = ""
+                                    store.persistAISettings()
+                                }
+                                .font(.caption)
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            Group {
+                                if showDeepSeekKey {
+                                    TextField(L10n.t("输入 sk-...（留空自动读取环境变量 / .env）"), text: $store.aiSettings.deepseekAPIKey)
+                                } else {
+                                    SecureField(L10n.t("输入 sk-...（留空自动读取环境变量 / .env）"), text: $store.aiSettings.deepseekAPIKey)
+                                }
+                            }
                             .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 12))
+                            .font(.system(size: 12, design: .monospaced))
+
+                            Button {
+                                showDeepSeekKey.toggle()
+                            } label: {
+                                Image(systemName: showDeepSeekKey ? "eye.slash" : "eye")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(showDeepSeekKey ? L10n.t("隐藏密钥") : L10n.t("显示密钥"))
+                        }
+                        Text(L10n.t("优先使用手动输入的 Key，仅保存在本机；留空则自动读取 ~/.env 中的 DEEPSEEK_API。"))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
                     }
                 } else if store.aiSettings.provider == .appleIntelligence {
                     Label(
@@ -656,10 +750,30 @@ struct AIDiagramSheet: View {
         }
     }
 
+    private var deepSeekStatusText: String {
+        switch deepSeekKeySource {
+        case .manual:
+            return L10n.t("已使用手动输入的 DeepSeek API Key（仅存本机）")
+        case .environment:
+            return L10n.t("已自动读取环境变量 / ~/.env 中的 DEEPSEEK_API")
+        case .missing:
+            return L10n.t("未检测到环境变量 DEEPSEEK_API，可直接手动输入")
+        }
+    }
+
+    private func saveInlineDeepSeekKey() {
+        let trimmed = inlineDeepSeekKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        store.aiSettings.deepseekAPIKey = trimmed
+        store.persistAISettings()
+        inlineDeepSeekKeyDraft = ""
+        errorMessage = nil
+    }
+
     private var providerReady: Bool {
         switch store.aiSettings.provider {
         case .deepseekFlash:
-            return hasEnvDeepSeekKey || !store.aiSettings.customAPIKey.isEmpty
+            return deepSeekKeySource != .missing
         case .appleIntelligence:
             return AIDiagramService.isAppleIntelligenceAvailable
         case .customOpenAI:
