@@ -67,6 +67,15 @@ struct NodaApp: App {
                 .onOpenURL { url in
                     openSupportedFiles([url])
                 }
+                .onReceive(
+                    DistributedNotificationCenter.default()
+                        .publisher(for: NodaNotification.boardDidChange)
+                        .receive(on: RunLoop.main)
+                ) { notification in
+                    guard let path = notification.object as? String, !path.isEmpty else { return }
+                    let url = URL(fileURLWithPath: path)
+                    store.reloadFromExternalChange(at: url)
+                }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     if let url = SpotlightIndexer.boardURL(from: activity) {
                         store.openBoard(at: url)

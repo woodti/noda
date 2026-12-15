@@ -716,5 +716,7 @@ enum TranslationsZhHant {
         "已使用手动输入的 DeepSeek API Key（仅存本机）": "已使用手動輸入的 DeepSeek API Key（僅存本機）",
         "已自动读取环境变量 / ~/.env 中的 DEEPSEEK_API": "已自動讀取環境變數 / ~/.env 中的 DEEPSEEK_API",
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "未偵測到環境變數 DEEPSEEK_API，可直接手動輸入",
+        "外部工具修改": "外部工具修改",
+        "已同步外部修改": "已同步外部修改",
     ]
 }

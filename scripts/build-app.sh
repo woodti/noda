@@ -13,11 +13,17 @@ if [ ! -f Resources/AppIcon.icns ]; then
 fi
 
 swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/Noda"
+BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+BIN="$BIN_DIR/Noda"
+CLI_BIN="$BIN_DIR/NodaCLI"
 APP="$PWD/dist/Noda.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Noda"
+if [ -f "$CLI_BIN" ]; then
+  cp "$CLI_BIN" "$APP/Contents/Helpers/noda"
+  chmod +x "$APP/Contents/Helpers/noda"
+fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # 复制全部多语言 .lproj（Spotlight 聚焦搜索与 macOS 系统菜单自动适配 8 种主流语言）
@@ -75,10 +81,16 @@ if [ -z "${SIGN_IDENTITY:-}" ]; then
 fi
 
 if [ "$SIGN_IDENTITY" != "-" ]; then
+  if [ -f "$APP/Contents/Helpers/noda" ]; then
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP/Contents/Helpers/noda"
+  fi
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
-  echo "Signed $APP with Developer ID (Hardened Runtime)"
+  echo "Signed $APP (with bundled noda CLI) using Developer ID (Hardened Runtime)"
 else
+  if [ -f "$APP/Contents/Helpers/noda" ]; then
+    codesign --force --sign - "$APP/Contents/Helpers/noda"
+  fi
   codesign --force --sign - "$APP"
-  echo "Signed $APP with ad-hoc identity"
+  echo "Signed $APP (with bundled noda CLI) using ad-hoc identity"
 fi
 echo "Built $APP"

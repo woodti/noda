@@ -1,0 +1,23 @@
+{
+  "name": "noda",
+  "description": "Let Claude Code draw native macOS architecture diagrams, flowcharts, mind maps, and tables in Noda — then refine them visually.",
+  "version": "0.2.0",
+  "author": {
+    "name": "woodti",
+    "url": "https://github.com/woodti"
+  },
+  "homepage": "https://woodui.com/noda/",
+  "repository": "https://github.com/woodti/noda",
+  "license": "MIT",
+  "keywords": [
+    "macos",
+    "whiteboard",
+    "diagram",
+    "architecture",
+    "mermaid",
+    "mindmap",
+    "excalidraw",
+    "noda"
+  ],
+  "skills": "./skills/"
+}

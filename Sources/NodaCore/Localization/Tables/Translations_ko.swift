@@ -716,5 +716,7 @@ enum TranslationsKO {
         "已使用手动输入的 DeepSeek API Key（仅存本机）": "직접 입력한 DeepSeek API 키 사용 중(로컬 저장)",
         "已自动读取环境变量 / ~/.env 中的 DEEPSEEK_API": "환경 변수 / ~/.env에서 DEEPSEEK_API 로드됨",
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "환경 변수 DEEPSEEK_API 없음 — 직접 입력 가능",
+        "外部工具修改": "외부 도구 편집",
+        "已同步外部修改": "외부 변경 사항 동기화됨",
     ]
 }

@@ -1,0 +1,25 @@
+{
+  "name": "noda",
+  "owner": {
+    "name": "woodti",
+    "url": "https://github.com/woodti"
+  },
+  "metadata": {
+    "description": "Official Claude Code plugin for Noda — native macOS diagramming & whiteboard app.",
+    "version": "0.2.0"
+  },
+  "plugins": [
+    {
+      "name": "noda",
+      "source": "./",
+      "description": "Create, inspect, surgically patch, and export native Noda architecture diagrams, mind maps, and tables directly from Claude Code.",
+      "version": "0.2.0",
+      "author": {
+        "name": "woodti"
+      },
+      "homepage": "https://woodui.com/noda/",
+      "repository": "https://github.com/woodti/noda",
+      "license": "MIT"
+    }
+  ]
+}
