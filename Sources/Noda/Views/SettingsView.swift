@@ -310,6 +310,11 @@ struct SettingsView: View {
             if let updateResult {
                 updateResultBanner(updateResult)
             }
+
+            WoodUIToolsPromoCard(appId: "noda", appName: L10n.t("诺达画板"))
+                .frame(maxWidth: 460)
+                .padding(.top, 4)
+
             Spacer()
         }
         .padding(24)

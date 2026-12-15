@@ -78,7 +78,14 @@ struct NodaApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button(L10n.t("检查更新…")) {
-                    checkForUpdatesInteractively()
+                    if WoodUIToolsBridge.isInstalled {
+                        WoodUIToolsBridge.openUpdate(appId: "noda")
+                    } else {
+                        checkForUpdatesInteractively()
+                    }
+                }
+                Button(L10n.t("更多 WoodUI 原生应用…")) {
+                    WoodUIToolsBridge.openDiscover(from: "noda")
                 }
             }
 
