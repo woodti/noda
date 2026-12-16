@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var store: BoardStore
     @State private var langManager = LocalizationManager.shared
+    @State private var appearanceManager = AppearanceManager.shared
     @State private var isTestingAI = false
     @State private var aiTestMessage: String?
     @State private var aiTestSucceeded = false
@@ -35,6 +36,15 @@ struct SettingsView: View {
     private var generalTab: some View {
         Form {
             Section(L10n.t("外观与语言")) {
+                Picker(L10n.t("窗口外观"), selection: $appearanceManager.selectedAppearance) {
+                    ForEach(AppAppearance.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                Text(L10n.t("选择「跟随画布」时，悬浮工具栏会根据当前画布明暗自动切换浅色或深色，避免深色系统下浅色画布图标对比度过低。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Picker(L10n.t("界面语言"), selection: Binding(
                     get: { langManager.selectedLanguage },
                     set: { langManager.selectedLanguage = $0 }

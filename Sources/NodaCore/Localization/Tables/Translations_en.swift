@@ -718,5 +718,16 @@ enum TranslationsEN {
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "DEEPSEEK_API not found in env — enter manually below",
         "外部工具修改": "External Tool Edit",
         "已同步外部修改": "Synced external changes",
+        "跟随画布": "Match Canvas",
+        "浅色": "Light",
+        "深色": "Dark",
+        "窗口外观": "Window Appearance",
+        "选择「跟随画布」时，悬浮工具栏会根据当前画布明暗自动切换浅色或深色，避免深色系统下浅色画布图标对比度过低。": "When set to \"Match Canvas\", floating toolbars automatically adopt Light or Dark appearance to keep high contrast on light or dark canvases.",
+        "展示模式": "Presentation Mode",
+        "退出展示模式": "Exit Presentation Mode",
+        "展示模式 (⌘\\)": "Presentation Mode (⌘\\)",
+        "退出展示": "Exit",
+        "退出展示模式 (⌘\\ / Esc)": "Exit Presentation Mode (⌘\\ / Esc)",
+        "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Hide all toolbars, keeping only the full-bleed canvas and minimap for presenting or collaborating with AI agents",
     ]
 }

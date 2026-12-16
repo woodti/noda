@@ -1067,8 +1067,17 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 store.isSearchVisible = false
                 return
             }
-            store.selectedIDs.removeAll()
-            selectedTableCell = nil
+            if !store.selectedIDs.isEmpty || selectedTableCell != nil {
+                store.selectedIDs.removeAll()
+                selectedTableCell = nil
+                store.activeTool = .select
+                needsDisplay = true
+                return
+            }
+            if store.isPresentationMode {
+                store.isPresentationMode = false
+                return
+            }
             store.activeTool = .select
             needsDisplay = true
             return

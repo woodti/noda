@@ -718,5 +718,16 @@ enum TranslationsDE {
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "DEEPSEEK_API nicht gefunden — manuell eingeben",
         "外部工具修改": "Externe Bearbeitung",
         "已同步外部修改": "Externe Änderungen synchronisiert",
+        "跟随画布": "Wie Leinwand",
+        "浅色": "Hell",
+        "深色": "Dunkel",
+        "窗口外观": "Fensterdesign",
+        "选择「跟随画布」时，悬浮工具栏会根据当前画布明暗自动切换浅色或深色，避免深色系统下浅色画布图标对比度过低。": "Mit „Wie Leinwand“ wechseln schwebende Symbolleisten automatisch zwischen Hell und Dunkel für optimalen Kontrast.",
+        "展示模式": "Präsentationsmodus",
+        "退出展示模式": "Präsentationsmodus beenden",
+        "展示模式 (⌘\\)": "Präsentationsmodus (⌘\\)",
+        "退出展示": "Beenden",
+        "退出展示模式 (⌘\\ / Esc)": "Präsentationsmodus beenden (⌘\\ / Esc)",
+        "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Blendet alle Symbolleisten aus und zeigt nur Leinwand und Minimap für Präsentationen und Agent-Zusammenarbeit",
     ]
 }

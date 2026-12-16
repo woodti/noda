@@ -170,6 +170,7 @@ public final class BoardStore {
     public var isMermaidSheetVisible: Bool = false
     public var isInspectorVisible: Bool = false
     public var isSidebarVisible: Bool = true
+    public var isPresentationMode: Bool = false
     public var showMinimap: Bool = true
     public var sidebarTab: SidebarTab = .boards
     public var aiSettings: AISettings = .default
@@ -235,6 +236,16 @@ public final class BoardStore {
                 saveCurrentBoard(silent: true)
             }
             rebuildSearchIndexAsync()
+        }
+    }
+
+    public func togglePresentationMode() {
+        isPresentationMode.toggle()
+        if isPresentationMode {
+            isSearchVisible = false
+            isCommandPaletteVisible = false
+            isGalleryVisible = false
+            editingElementID = nil
         }
     }
 

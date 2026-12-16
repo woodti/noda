@@ -9,6 +9,9 @@ final class NodaAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor var onWillTerminate: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppearanceManager.shared.applyGlobalNSAppearance()
+        }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -38,8 +41,10 @@ final class NodaAppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct NodaApp: App {
     @NSApplicationDelegateAdaptor(NodaAppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
     @State private var store = BoardStore()
     @State private var langManager = LocalizationManager.shared
+    @State private var primaryWindowID = UUID()
 
     private var isEditingTextField: Bool {
         NSApp.keyWindow?.firstResponder is NSTextView || NSApp.keyWindow?.firstResponder is NSText
@@ -47,25 +52,25 @@ struct NodaApp: App {
 
     var body: some Scene {
         let _ = langManager.revision
-        WindowGroup {
-            ContentView(store: store)
+        Window(L10n.t("诺达画板"), id: "main") {
+            ContentView(store: store, windowID: primaryWindowID, isPrimaryWindow: true)
                 .id(langManager.resolvedLanguage)
                 .environment(\.locale, Locale(identifier: langManager.resolvedLanguage.rawValue))
                 .onAppear {
                     appDelegate.onOpenURLs = { urls in
-                        openSupportedFiles(urls)
+                        openSupportedFiles(urls, newWindow: false)
                     }
                     appDelegate.onWillTerminate = {
-                        store.saveCurrentBoard(silent: true)
+                        BoardWindowCoordinator.shared.saveAllBoards()
                     }
                     if !appDelegate.pendingOpenURLs.isEmpty {
                         let urls = appDelegate.pendingOpenURLs
                         appDelegate.pendingOpenURLs.removeAll()
-                        openSupportedFiles(urls)
+                        openSupportedFiles(urls, newWindow: false)
                     }
                 }
                 .onOpenURL { url in
-                    openSupportedFiles([url])
+                    openSupportedFiles([url], newWindow: false)
                 }
                 .onReceive(
                     DistributedNotificationCenter.default()
@@ -74,14 +79,25 @@ struct NodaApp: App {
                 ) { notification in
                     guard let path = notification.object as? String, !path.isEmpty else { return }
                     let url = URL(fileURLWithPath: path)
-                    store.reloadFromExternalChange(at: url)
+                    BoardWindowCoordinator.shared.handleExternalChange(at: url)
+                }
+                .onReceive(
+                    DistributedNotificationCenter.default()
+                        .publisher(for: NodaNotification.openBoard)
+                        .receive(on: RunLoop.main)
+                ) { notification in
+                    guard let path = notification.object as? String, !path.isEmpty else { return }
+                    let newWindow = (notification.userInfo?["newWindow"] as? Bool) ?? false
+                    let url = URL(fileURLWithPath: path)
+                    openSupportedFiles([url], newWindow: newWindow)
                 }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     if let url = SpotlightIndexer.boardURL(from: activity) {
-                        store.openBoard(at: url)
+                        openSupportedFiles([url], newWindow: false)
                     }
                 }
         }
+        .handlesExternalEvents(matching: ["*"])
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1380, height: 860)
         .commands {
@@ -326,6 +342,14 @@ struct NodaApp: App {
                     .keyboardShortcut("0", modifiers: .command)
                 Button(L10n.t("适配全部内容")) { store.zoomToFit() }
                     .keyboardShortcut("1", modifiers: .command)
+
+                Divider()
+                Button((BoardWindowCoordinator.shared.activeStore ?? store).isPresentationMode ? L10n.t("退出展示模式") : L10n.t("展示模式")) {
+                    withAnimation(.snappy(duration: 0.24)) {
+                        (BoardWindowCoordinator.shared.activeStore ?? store).togglePresentationMode()
+                    }
+                }
+                .keyboardShortcut("\\", modifiers: .command)
             }
 
             CommandMenu("AI & Skills") {
@@ -376,17 +400,28 @@ struct NodaApp: App {
             }
         }
 
+        WindowGroup(id: "board", for: URL.self) { $boardURL in
+            SecondaryBoardWindowView(initialURL: boardURL)
+                .id(langManager.resolvedLanguage)
+                .environment(\.locale, Locale(identifier: langManager.resolvedLanguage.rawValue))
+        }
+        .handlesExternalEvents(matching: [])
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1320, height: 840)
+
         Settings {
             SettingsView(store: store)
         }
     }
 
     @MainActor
-    private func openSupportedFiles(_ urls: [URL]) {
+    private func openSupportedFiles(_ urls: [URL], newWindow: Bool) {
         for url in urls {
             let ext = url.pathExtension.lowercased()
             if ext == BoardDocument.fileExtension || ext == "excalidraw" {
-                store.openBoard(at: url)
+                BoardWindowCoordinator.shared.open(url: url, newWindow: newWindow) { targetURL in
+                    openWindow(id: "board", value: targetURL)
+                }
                 return
             }
         }
@@ -431,5 +466,24 @@ struct NodaApp: App {
                 alert.runModal()
             }
         }
+    }
+}
+
+private struct SecondaryBoardWindowView: View {
+    let initialURL: URL?
+    @State private var store = BoardStore(loadInitialWorkspace: false)
+    @State private var windowID = UUID()
+    @State private var didLoadInitial = false
+
+    var body: some View {
+        ContentView(store: store, windowID: windowID, isPrimaryWindow: false)
+            .onAppear {
+                guard !didLoadInitial else { return }
+                didLoadInitial = true
+                store.refreshBoards()
+                if let initialURL {
+                    store.openBoard(at: initialURL)
+                }
+            }
     }
 }
