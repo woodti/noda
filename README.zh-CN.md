@@ -30,6 +30,9 @@
   <a href="https://t.me/noda_mac">
     <img src="https://img.shields.io/badge/Telegram-%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram 交流群" />
   </a>
+  <a href="#交流群">
+    <img src="https://img.shields.io/badge/WeChat-%E5%BE%AE%E4%BF%A1%E4%BA%A4%E6%B5%81%E7%BE%A4-07C160?style=flat-square&logo=wechat&logoColor=white" alt="微信交流群" />
+  </a>
 </p>
 
 <p>
@@ -37,6 +40,7 @@
   <a href="https://woodui.com/noda/"><b>官方网站</b></a> ·
   <a href="https://woodui.com/noda/templates/"><b>模板中心</b></a> ·
   <a href="https://woodui.com/noda/docs/"><b>使用手册</b></a> ·
+  <a href="#交流群"><b>微信 / TG 交流群</b></a> ·
   <a href="#安装与使用"><b>安装方式</b></a> ·
   <a href="README.md"><b>English</b></a>
 </p>
@@ -52,7 +56,7 @@
 > **别再满足于聊天框里改不动的静态 Mermaid 代码块。**
 > 诺达画板（Noda）为 **Claude Code**、**Codex** 等 AI 编程工具提供原生 `noda` 命令行与 Agent Skill：AI 直接读代码库、生成和局部修改真正的 `.noda` 画板并自动弹开，你在仅 **3.5 MB 的纯 Swift 原生白板**里直接拖拽微调、一键切换手绘/蓝图画风、或导出 2× 高清 PNG/SVG 放进技术文档。
 >
-> 🌐 **官网**：[woodui.com/noda](https://woodui.com/noda/) ｜ 🧩 **模板中心**：[woodui.com/noda/templates](https://woodui.com/noda/templates/) ｜ 📖 **使用手册**：[woodui.com/noda/docs](https://woodui.com/noda/docs/)
+> 🌐 **官网**：[woodui.com/noda](https://woodui.com/noda/) ｜ 🧩 **模板中心**：[woodui.com/noda/templates](https://woodui.com/noda/templates/) ｜ 📖 **使用手册**：[woodui.com/noda/docs](https://woodui.com/noda/docs/) ｜ 💬 **交流群**：[微信交流群](#交流群) · [Telegram](https://t.me/noda_mac)
 
 ---
 
@@ -284,17 +288,30 @@ open dist/Noda.app
 
 ## 参与贡献与开源协议
 
-- 欢迎加入 [Telegram 交流群](https://t.me/noda_mac) 交流使用技巧、反馈建议或分享你编写的 `SKILL.md` 技能模板。
+- 欢迎加入 [Noda 诺达画板微信交流群](#交流群) 或 [Telegram 交流群](https://t.me/noda_mac)，交流使用技巧、反馈建议或分享你编写的 `SKILL.md` 技能模板。
 - 欢迎提交 [Issue](https://github.com/woodti/noda/issues) 或 Pull Request 一起完善诺达画板。
 - 本项目基于 [MIT License](LICENSE) 开源。
 
+<a id="交流群"></a>
+
 <div align="center">
   <br />
-  <a href="https://t.me/noda_mac">
-    <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="扫码加入诺达画板 Telegram 交流群" />
-  </a>
+  <table>
+    <tr>
+      <td align="center" width="220">
+        <img src="docs/assets/wechat-qr.png" width="160" alt="扫码加入 Noda 诺达画板微信交流群" />
+        <br />
+        <sub><b>Noda 诺达画板微信交流群</b><br />微信扫码进群交流（过期可提 Issue 更新）</sub>
+      </td>
+      <td align="center" width="220">
+        <a href="https://t.me/noda_mac">
+          <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="扫码加入诺达画板 Telegram 交流群" />
+        </a>
+        <br />
+        <sub><b>Telegram 交流群</b><br /><a href="https://t.me/noda_mac">t.me/noda_mac</a></sub>
+      </td>
+    </tr>
+  </table>
   <br />
-  <sub>扫码或点击加入 <a href="https://t.me/noda_mac">Telegram 交流群（t.me/noda_mac）</a></sub>
-  <br /><br />
   <sub>用 Swift 为 macOS 原生打造 · 让人与 AI 编程工具并肩画图</sub>
 </div>
