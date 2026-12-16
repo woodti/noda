@@ -8,7 +8,8 @@ let package = Package(
     ],
     products: [
         .library(name: "NodaCore", targets: ["NodaCore"]),
-        .executable(name: "Noda", targets: ["Noda"])
+        .executable(name: "Noda", targets: ["Noda"]),
+        .executable(name: "NodaCLI", targets: ["NodaCLI"])
     ],
     targets: [
         .target(
@@ -19,6 +20,11 @@ let package = Package(
             name: "Noda",
             dependencies: ["NodaCore"],
             path: "Sources/Noda"
+        ),
+        .executableTarget(
+            name: "NodaCLI",
+            dependencies: ["NodaCore"],
+            path: "Sources/NodaCLI"
         ),
         .testTarget(
             name: "NodaCoreTests",

@@ -1525,6 +1525,11 @@ public final class BoardStore {
     }
 
     public func openBoard(at url: URL, pageID: UUID? = nil, focusElementID: UUID? = nil) {
+        if currentFileURL?.standardizedFileURL == url.standardizedFileURL {
+            reloadFromExternalChange(at: url, pageID: pageID, focusElementID: focusElementID)
+            isGalleryVisible = false
+            return
+        }
         do {
             saveCurrentBoard(silent: true)
             var loaded = try workspace.load(from: url)
@@ -1547,6 +1552,59 @@ public final class BoardStore {
             statusMessage = L10n.f("已打开「%@」", loaded.title)
         } catch {
             statusMessage = L10n.f("打开失败：%@", error.localizedDescription)
+        }
+    }
+
+    /// Hot-reloads a board modified externally (e.g. via `noda` CLI / Claude Code / Codex),
+    /// recording an Undo snapshot so the user can press ⌘Z to revert any external edit.
+    public func reloadFromExternalChange(at url: URL, pageID: UUID? = nil, focusElementID: UUID? = nil) {
+        refreshBoards()
+        guard let loadedDoc = try? workspace.load(from: url) else { return }
+        let folderRel = workspace.relativeFolderPath(forFile: url)
+        searchIndex.upsert(document: loadedDoc, url: url, folderPath: folderRel)
+
+        guard currentFileURL?.standardizedFileURL == url.standardizedFileURL else {
+            if !searchQuery.isEmpty {
+                recomputeSearchMatches()
+            }
+            return
+        }
+
+        var nextDoc = loadedDoc
+        if let pageID, nextDoc.pages.contains(where: { $0.id == pageID }) {
+            nextDoc.activePageID = pageID
+        } else if document.pages.contains(where: { $0.id == nextDoc.activePageID }) {
+            // Preserve the user's current viewport when reloading the same page if elements already existed
+            if !document.elements.isEmpty,
+               let idx = nextDoc.pages.firstIndex(where: { $0.id == nextDoc.activePageID }),
+               nextDoc.activePageID == document.activePageID {
+                nextDoc.pages[idx].viewport = document.viewport
+            }
+        }
+
+        let contentChanged = nextDoc.pages != document.pages
+            || nextDoc.title != document.title
+            || nextDoc.renderStyle != document.renderStyle
+            || nextDoc.themePreset != document.themePreset
+            || nextDoc.background != document.background
+
+        if contentChanged {
+            let hadElements = !document.elements.isEmpty
+            pushUndoSnapshot(actionName: L10n.t("外部工具修改"))
+            document = nextDoc
+            editingElementID = nil
+            selectedIDs = selectedIDs.filter { id in document.elements.contains { $0.id == id } }
+            spatialIndex.rebuild(from: document.elements)
+            recomputeSearchMatches()
+            if let focusElementID {
+                centerOn(elementID: focusElementID)
+            } else if !hadElements && !document.elements.isEmpty {
+                zoomToFit()
+            }
+            canvasRevision &+= 1
+            statusMessage = L10n.t("已同步外部修改")
+        } else if let focusElementID {
+            centerOn(elementID: focusElementID)
         }
     }
 

@@ -716,5 +716,7 @@ enum TranslationsJA {
         "已使用手动输入的 DeepSeek API Key（仅存本机）": "手動入力の DeepSeek APIキーを使用中（ローカル保存）",
         "已自动读取环境变量 / ~/.env 中的 DEEPSEEK_API": "環境変数 / ~/.env から DEEPSEEK_API を読込済み",
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "環境変数 DEEPSEEK_API が未検出です — 手動入力可能",
+        "外部工具修改": "外部ツールによる変更",
+        "已同步外部修改": "外部の変更を同期しました",
     ]
 }

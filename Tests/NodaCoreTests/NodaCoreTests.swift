@@ -956,4 +956,156 @@ struct NodaCoreTests {
         let migrated = try JSONDecoder().decode(AISettings.self, from: legacyJSON)
         #expect(migrated.deepseekAPIKey == "sk-legacy-ds")
     }
+
+    @Test("noda CLI creates, reads, patches, manages pages, and exports boards end-to-end")
+    func cliEndToEndWorkflow() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-cli-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let ws = WorkspaceManager(rootURL: tmpDir)
+        var openedURLs: [URL] = []
+
+        // 1. Create board with Mermaid architecture via stdin + --open
+        let mermaid = """
+        flowchart LR
+          Client[Web App] --> GW[API Gateway]
+          GW --> API[Order Service]
+          API --> DB[(PostgreSQL)]
+        """
+        let createRes = NodaCLIEngine.run(
+            arguments: ["create", "Order Architecture", "--folder", "Backend", "--style", "architectural", "--theme", "blueprint", "--bg", "grid", "--mermaid", "-", "--open", "--json"],
+            stdin: mermaid,
+            workspace: ws,
+            notifyRunningApp: false,
+            openHandler: { url in
+                openedURLs.append(url)
+                return 0
+            }
+        )
+        #expect(createRes.exitCode == 0, "stderr: \(createRes.stderr)")
+        #expect(createRes.stdout.contains("\"renderStyle\" : \"architectural\""))
+        #expect(createRes.stdout.contains("\"themePreset\" : \"blueprint\""))
+        #expect(openedURLs.count == 1)
+
+        // 2. List boards
+        let listRes = NodaCLIEngine.run(arguments: ["list", "--folder", "Backend", "--json"], workspace: ws, notifyRunningApp: false)
+        #expect(listRes.exitCode == 0)
+        #expect(listRes.stdout.contains("Order Architecture"))
+
+        // 3. Read semantic JSON + Mermaid + summary
+        let readJSON = NodaCLIEngine.run(arguments: ["read", "Order Architecture", "--format", "json"], workspace: ws, notifyRunningApp: false)
+        #expect(readJSON.exitCode == 0)
+        #expect(readJSON.stdout.contains("\"ref\" : \"n1\""))
+        #expect(readJSON.stdout.contains("API Gateway"))
+
+        let readMermaid = NodaCLIEngine.run(arguments: ["read", "Order Architecture", "--format", "mermaid"], workspace: ws, notifyRunningApp: false)
+        #expect(readMermaid.exitCode == 0)
+        #expect(readMermaid.stdout.contains("flowchart"))
+
+        let readSummary = NodaCLIEngine.run(arguments: ["read", "Order Architecture", "--format", "summary"], workspace: ws, notifyRunningApp: false)
+        #expect(readSummary.exitCode == 0)
+        #expect(readSummary.stdout.contains("Nodes ("))
+
+        // 4. Surgical patch using semantic ref n1
+        let patchPayload = """
+        {
+          "summary": "Add Redis Cache",
+          "operations": [
+            { "op": "createNode", "ref": "cache", "kind": "database", "role": "cache", "text": "Redis Cache", "near": "n1", "placement": "below", "stroke": "orange", "fill": "fillOrange" },
+            { "op": "connect", "from": "n1", "to": "cache", "label": "read-through", "routing": "orthogonal" }
+          ]
+        }
+        """
+        let patchRes = NodaCLIEngine.run(
+            arguments: ["patch", "Order Architecture", "--json"],
+            stdin: patchPayload,
+            workspace: ws,
+            notifyRunningApp: false
+        )
+        #expect(patchRes.exitCode == 0, "stderr: \(patchRes.stderr)")
+        #expect(patchRes.stdout.contains("\"appliedCount\" : 2"))
+
+        // 5. Add a Mind Map page and a Table page
+        let mmRes = NodaCLIEngine.run(
+            arguments: ["mindmap", "Order Architecture", "--new-page", "Rollout Plan", "--layout", "balanced"],
+            stdin: "# Rollout\n- Phase 1\n  - Canary\n- Phase 2\n  - GA",
+            workspace: ws,
+            notifyRunningApp: false
+        )
+        #expect(mmRes.exitCode == 0, "stderr: \(mmRes.stderr)")
+
+        let tblRes = NodaCLIEngine.run(
+            arguments: ["table", "Order Architecture", "--new-page", "SLAs"],
+            stdin: "| Service | SLA |\n| --- | --- |\n| Gateway | 99.99% |\n| Orders | 99.95% |",
+            workspace: ws,
+            notifyRunningApp: false
+        )
+        #expect(tblRes.exitCode == 0, "stderr: \(tblRes.stderr)")
+
+        let pagesRes = NodaCLIEngine.run(arguments: ["page", "Order Architecture", "--list", "--json"], workspace: ws, notifyRunningApp: false)
+        #expect(pagesRes.exitCode == 0)
+        #expect(pagesRes.stdout.contains("Rollout Plan"))
+        #expect(pagesRes.stdout.contains("SLAs"))
+
+        // 6. Export page 1 to PNG, SVG, Excalidraw, and Mermaid
+        let exportDir = tmpDir.appendingPathComponent("exports", isDirectory: true)
+        for ext in ["png", "svg", "excalidraw", "mmd"] {
+            let outPath = exportDir.appendingPathComponent("arch.\(ext)").path
+            let expRes = NodaCLIEngine.run(
+                arguments: ["export", "Order Architecture", "--page", "1", "--to", outPath, "--json"],
+                workspace: ws,
+                notifyRunningApp: false
+            )
+            #expect(expRes.exitCode == 0, "export .\(ext) failed: \(expRes.stderr)")
+            let data = try Data(contentsOf: URL(fileURLWithPath: outPath))
+            #expect(data.count > 64)
+        }
+
+        // 7. Schema output is valid JSON
+        let schemaRes = NodaCLIEngine.run(arguments: ["schema"], workspace: ws, notifyRunningApp: false)
+        #expect(schemaRes.exitCode == 0)
+        let schemaObj = try JSONSerialization.jsonObject(with: Data(schemaRes.stdout.utf8)) as? [String: Any]
+        #expect(schemaObj?["operations"] != nil)
+    }
+
+    @Test("BoardStore hot-reloads external CLI edits and records an undo snapshot without clobbering disk")
+    @MainActor
+    func boardStoreExternalReloadPreservesUndo() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-reload-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let ws = WorkspaceManager(rootURL: tmpDir)
+        let store = BoardStore(workspace: ws, loadInitialWorkspace: false)
+        store.createNewBoard(title: "Live Sync Demo")
+        let initialURL = try #require(store.currentFileURL)
+        let initialNode = CanvasElement(kind: .roundedRectangle, frame: Rect2D(x: 100, y: 100, width: 160, height: 60), text: "Initial Service")
+        store.document.elements = [initialNode]
+        store.saveCurrentBoard(silent: true)
+        #expect(store.document.elements.count == 1)
+
+        // Mutate the board on disk via CLI
+        let patchJSON = """
+        {
+          "summary": "CLI adds Cache",
+          "operations": [
+            { "op": "createNode", "ref": "c1", "text": "CLI Added Redis", "near": "n1", "placement": "right" }
+          ]
+        }
+        """
+        let res = NodaCLIEngine.run(arguments: ["patch", initialURL.path], stdin: patchJSON, workspace: ws, notifyRunningApp: false)
+        #expect(res.exitCode == 0, "stderr: \(res.stderr)")
+
+        // Calling openBoard on the SAME already-open URL must reload from disk (NOT overwrite disk with stale memory)
+        store.openBoard(at: initialURL)
+        #expect(store.document.elements.count == 2)
+        #expect(store.document.elements.contains { $0.text == "CLI Added Redis" })
+        #expect(store.canUndo)
+
+        // Pressing Undo reverts the external CLI edit cleanly
+        store.undo()
+        #expect(store.document.elements.count == 1)
+        #expect(!store.document.elements.contains { $0.text == "CLI Added Redis" })
+    }
 }
