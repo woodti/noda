@@ -23,6 +23,9 @@ struct CommandPaletteView: View {
             CommandItem(title: L10n.t("打开画廊与文件夹总览"), subtitle: L10n.t("按文件夹分类浏览所有本地画板的实时缩略图"), icon: "square.grid.2x2", shortcut: "⇧⌘O") {
                 withAnimation(.snappy) { store.isGalleryVisible.toggle() }
             },
+            CommandItem(title: store.isPresentationMode ? L10n.t("退出展示模式") : L10n.t("展示模式"), subtitle: L10n.t("隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）"), icon: "play.rectangle", shortcut: "⌘\\") {
+                withAnimation(.snappy(duration: 0.24)) { store.togglePresentationMode() }
+            },
             CommandItem(title: L10n.t("AI & Skills 架构工作室"), subtitle: L10n.t("组合 Skills、自定义 System Prompt、DeepSeek Flash 生成架构图/思维导图/表格"), icon: "sparkles", shortcut: "⇧⌘A") {
                 store.isAISheetVisible = true
             },

@@ -1,8 +1,10 @@
+import AppKit
 import Foundation
 
 /// Cross-process notifications between `noda` CLI and the running `Noda.app`.
 public enum NodaNotification {
     public static let boardDidChange = Notification.Name("app.noda.mac.boardDidChange")
+    public static let openBoard = Notification.Name("app.noda.mac.openBoard")
 }
 
 /// Structured output returned by `NodaCLIEngine.run(...)`, making every CLI command
@@ -22,7 +24,7 @@ public struct NodaCLIResult: Sendable, Equatable {
 /// Pure Swift CLI engine on top of `NodaCore` so Claude Code, Codex, Cursor, OpenCode,
 /// and terminal users can create, read, patch, export, and open `.noda` boards natively.
 public enum NodaCLIEngine {
-    public static let fallbackVersion = "0.2.0"
+    public static let fallbackVersion = "0.2.1"
 
     public static var currentVersion: String {
         if let execPath = CommandLine.arguments.first {
@@ -141,7 +143,7 @@ public enum NodaCLIEngine {
     }
 
     private static let booleanFlags: Set<String> = [
-        "--json", "--open", "--replace", "--dark", "--list", "-h", "--help"
+        "--json", "--open", "--new-window", "--replace", "--dark", "--list", "-h", "--help"
     ]
 
     private static func parseArgs(_ args: [String]) -> ParsedArgs {
@@ -382,14 +384,34 @@ public enum NodaCLIEngine {
         return savedURL
     }
 
-    private static func openInApp(url: URL, openHandler: ((URL) -> Int32)?) -> Int32 {
+    private static func openInApp(
+        url: URL,
+        newWindow: Bool = false,
+        openHandler: ((URL) -> Int32)?
+    ) -> Int32 {
         if let openHandler {
             return openHandler(url)
         }
+        let stdURL = url.standardizedFileURL
+
+        // If Noda.app is already running, focus/reuse its existing window via IPC instead of
+        // spawning duplicate SwiftUI WindowGroup instances via `/usr/bin/open -a Noda <file>`.
+        let runningApps = NSRunningApplication.runningApplications(withBundleIdentifier: "app.noda.mac")
+        if let app = runningApps.first(where: { !$0.isTerminated }) {
+            DistributedNotificationCenter.default().postNotificationName(
+                NodaNotification.openBoard,
+                object: stdURL.path,
+                userInfo: ["newWindow": newWindow],
+                deliverImmediately: true
+            )
+            app.activate()
+            return 0
+        }
+
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         // Prefer Noda.app explicitly so .noda always opens in Noda even before LaunchServices finishes indexing
-        process.arguments = ["-a", "Noda", url.path]
+        process.arguments = ["-a", "Noda", stdURL.path]
         do {
             try process.run()
             process.waitUntilExit()
@@ -401,7 +423,7 @@ public enum NodaCLIEngine {
         // Fallback to default LaunchServices handler
         let fallback = Process()
         fallback.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        fallback.arguments = [url.path]
+        fallback.arguments = [stdURL.path]
         do {
             try fallback.run()
             fallback.waitUntilExit()
@@ -568,7 +590,8 @@ public enum NodaCLIEngine {
                   --layout <balanced|rightTree|downTree>
                   --table <markdown|-|@file>  Seed with a Markdown table
                   --patch <json|-|@file>      Apply a CanvasPatchBatch JSON payload
-                  --open                      Open immediately in Noda.app
+                  --open                      Focus or open immediately in Noda.app (reuses existing window)
+                  --new-window                Open in a new separate window instead of reusing
                   --json                      Emit machine-readable JSON result
                 """
             )
@@ -653,8 +676,8 @@ public enum NodaCLIEngine {
                 notifyRunningApp: notifyRunningApp
             )
 
-            if parsed.hasFlag("--open") {
-                _ = openInApp(url: savedURL, openHandler: openHandler)
+            if parsed.hasFlag("--open") || parsed.hasFlag("--new-window") {
+                _ = openInApp(url: savedURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             }
 
             if parsed.hasFlag("--json") {
@@ -736,8 +759,8 @@ public enum NodaCLIEngine {
             }
 
             let savedURL = try saveAndNotify(document: &doc, to: url, workspace: workspace, notifyRunningApp: notifyRunningApp)
-            if parsed.hasFlag("--open") {
-                _ = openInApp(url: savedURL, openHandler: openHandler)
+            if parsed.hasFlag("--open") || parsed.hasFlag("--new-window") {
+                _ = openInApp(url: savedURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             }
 
             if parsed.hasFlag("--json") {
@@ -810,8 +833,8 @@ public enum NodaCLIEngine {
             }
 
             let savedURL = try saveAndNotify(document: &doc, to: url, workspace: workspace, notifyRunningApp: notifyRunningApp)
-            if parsed.hasFlag("--open") {
-                _ = openInApp(url: savedURL, openHandler: openHandler)
+            if parsed.hasFlag("--open") || parsed.hasFlag("--new-window") {
+                _ = openInApp(url: savedURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             }
 
             if parsed.hasFlag("--json") {
@@ -894,8 +917,8 @@ public enum NodaCLIEngine {
             }
 
             let savedURL = try saveAndNotify(document: &doc, to: url, workspace: workspace, notifyRunningApp: notifyRunningApp)
-            if parsed.hasFlag("--open") {
-                _ = openInApp(url: savedURL, openHandler: openHandler)
+            if parsed.hasFlag("--open") || parsed.hasFlag("--new-window") {
+                _ = openInApp(url: savedURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             }
 
             if parsed.hasFlag("--json") {
@@ -948,8 +971,8 @@ public enum NodaCLIEngine {
             let report = CanvasAIProtocol.apply(batch: batch, to: &doc, initialRefMap: snap.refToUUID)
             let savedURL = try saveAndNotify(document: &doc, to: url, workspace: workspace, notifyRunningApp: notifyRunningApp)
 
-            if parsed.hasFlag("--open") {
-                _ = openInApp(url: savedURL, openHandler: openHandler)
+            if parsed.hasFlag("--open") || parsed.hasFlag("--new-window") {
+                _ = openInApp(url: savedURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             }
 
             if parsed.hasFlag("--json") {
@@ -1117,7 +1140,7 @@ public enum NodaCLIEngine {
     ) -> NodaCLIResult {
         let parsed = parseArgs(args)
         if parsed.hasFlag("-h", "--help") {
-            return NodaCLIResult(stdout: "Usage: noda open [board]\n")
+            return NodaCLIResult(stdout: "Usage: noda open [board] [--new-window]\n")
         }
 
         do {
@@ -1129,7 +1152,7 @@ public enum NodaCLIEngine {
             } else {
                 return NodaCLIResult(exitCode: 1, stderr: "Error: No boards found in workspace.\n")
             }
-            let code = openInApp(url: targetURL, openHandler: openHandler)
+            let code = openInApp(url: targetURL, newWindow: parsed.hasFlag("--new-window"), openHandler: openHandler)
             if code != 0 {
                 return NodaCLIResult(exitCode: code, stderr: "Error: Failed to open \(targetURL.path) in Noda.app.\n")
             }

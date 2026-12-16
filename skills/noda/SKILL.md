@@ -155,5 +155,5 @@ noda export "Order Service Architecture" --to ./docs/architecture.excalidraw
 - **Keep diagrams scannable**: Aim for 6–14 core nodes per page. If a codebase has more modules, split across pages (`--new-page`) instead of cramming 30 boxes onto one page.
 - **Label edges meaningfully**: Prefer concrete verbs/protocols (`gRPC`, `JWT`, `pub/sub`, `read-through`) over unlabeled arrows.
 - **Use semantic shapes & roles**: Cylinders `[(DB)]` / `kind: "database"` for storage, diamonds `{Decision}` for branches, `subgraph` / `groupInFrame` for VPCs, tiers, or service boundaries.
-- **Always pass `--open`** when drawing interactively for the user so they immediately see the result in Noda.app and can tweak it natively.
+- **Smart window reuse (`--open` vs `--new-window`)**: When `Noda.app` is already running, `--open` focuses the existing window for that board (or reuses the active window) and hot-reloads it without spawning duplicate windows. Pass `--new-window` only if the user explicitly asks to keep another board open side-by-side. For multi-step edits (`mermaid` followed by `patch`), you only need `--open` on the first or final step.
 - **Respect privacy**: Never embed secrets, API keys, tokens, or real customer PII in diagram text or notes.

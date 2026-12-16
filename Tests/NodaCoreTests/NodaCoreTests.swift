@@ -1108,4 +1108,43 @@ struct NodaCoreTests {
         #expect(store.document.elements.count == 1)
         #expect(!store.document.elements.contains { $0.text == "CLI Added Redis" })
     }
+
+    @Test("AppAppearance resolves high-contrast HUD scheme across dark system + light canvas and Presentation Mode preserves workspace state")
+    @MainActor
+    func appearanceResolutionAndPresentationMode() {
+        let lightPaperBoard = BoardDocument(title: "Light", themePreset: .paper)
+        let darkBlueprintBoard = BoardDocument(title: "Blueprint", themePreset: .blueprint)
+        let adaptiveBoard = BoardDocument(title: "Adaptive", themePreset: .adaptive)
+
+        // Issue #5: macOS Dark Mode + Light Canvas -> matchCanvas forces Light HUD (high contrast!)
+        #expect(AppAppearance.matchCanvas.resolvedWindowIsDark(for: lightPaperBoard, systemIsDark: true) == false)
+        #expect(AppAppearance.matchCanvas.resolvedWindowIsDark(for: darkBlueprintBoard, systemIsDark: false) == true)
+        #expect(AppAppearance.matchCanvas.resolvedWindowIsDark(for: adaptiveBoard, systemIsDark: true) == nil)
+
+        // Explicit user overrides
+        #expect(AppAppearance.system.resolvedWindowIsDark(for: lightPaperBoard, systemIsDark: true) == nil)
+        #expect(AppAppearance.light.resolvedWindowIsDark(for: darkBlueprintBoard, systemIsDark: true) == false)
+        #expect(AppAppearance.dark.resolvedWindowIsDark(for: lightPaperBoard, systemIsDark: false) == true)
+
+        // Issue #6: Presentation Mode hides search/gallery without clobbering sidebar/inspector state
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-pres-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let store = BoardStore(workspace: WorkspaceManager(rootURL: tmpDir), loadInitialWorkspace: false)
+        store.isSidebarVisible = true
+        store.isInspectorVisible = true
+        store.isSearchVisible = true
+        store.isCommandPaletteVisible = true
+
+        store.togglePresentationMode()
+        #expect(store.isPresentationMode == true)
+        #expect(store.isSearchVisible == false)
+        #expect(store.isCommandPaletteVisible == false)
+        #expect(store.isSidebarVisible == true)
+        #expect(store.isInspectorVisible == true)
+
+        store.togglePresentationMode()
+        #expect(store.isPresentationMode == false)
+        #expect(store.isSidebarVisible == true)
+        #expect(store.isInspectorVisible == true)
+    }
 }

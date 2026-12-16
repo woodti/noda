@@ -718,5 +718,16 @@ enum TranslationsES {
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "DEEPSEEK_API no detectado — ingresa manualmente",
         "外部工具修改": "Edición externa",
         "已同步外部修改": "Cambios externos sincronizados",
+        "跟随画布": "Según lienzo",
+        "浅色": "Claro",
+        "深色": "Oscuro",
+        "窗口外观": "Apariencia de ventana",
+        "选择「跟随画布」时，悬浮工具栏会根据当前画布明暗自动切换浅色或深色，避免深色系统下浅色画布图标对比度过低。": "Con «Según lienzo», las barras flotantes cambian automáticamente entre claro y oscuro para mantener alto contraste.",
+        "展示模式": "Modo presentación",
+        "退出展示模式": "Salir del modo presentación",
+        "展示模式 (⌘\\)": "Modo presentación (⌘\\)",
+        "退出展示": "Salir",
+        "退出展示模式 (⌘\\ / Esc)": "Salir del modo presentación (⌘\\ / Esc)",
+        "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Oculta las barras de herramientas dejando solo el lienzo y el minimapa para presentar o colaborar con agentes",
     ]
 }

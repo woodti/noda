@@ -718,5 +718,16 @@ enum TranslationsFR {
         "未检测到环境变量 DEEPSEEK_API，可直接手动输入": "DEEPSEEK_API introuvable — saisie manuelle disponible",
         "外部工具修改": "Modification externe",
         "已同步外部修改": "Modifications externes synchronisées",
+        "跟随画布": "Selon le canevas",
+        "浅色": "Clair",
+        "深色": "Sombre",
+        "窗口外观": "Apparence de la fenêtre",
+        "选择「跟随画布」时，悬浮工具栏会根据当前画布明暗自动切换浅色或深色，避免深色系统下浅色画布图标对比度过低。": "Avec « Selon le canevas », les barres flottantes s'adaptent automatiquement au thème clair ou sombre du canevas.",
+        "展示模式": "Mode présentation",
+        "退出展示模式": "Quitter le mode présentation",
+        "展示模式 (⌘\\)": "Mode présentation (⌘\\)",
+        "退出展示": "Quitter",
+        "退出展示模式 (⌘\\ / Esc)": "Quitter le mode présentation (⌘\\ / Esc)",
+        "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Masque les barres d'outils pour ne garder que le canevas et la minicarte (idéal pour présenter ou collaborer avec un agent)",
     ]
 }
