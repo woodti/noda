@@ -184,17 +184,17 @@ Everything lives as portable, versioned local JSON files under `~/Documents/Noda
 
 ## Why Noda
 
-| Capability | Noda | Excalidraw | Draw.io | Apple Freeform |
-| :--- | :---: | :---: | :---: | :---: |
-| **Claude Code & Codex CLI + Agent Skill** | ✅ Built-in + Live Reload | ❌ | ❌ | ❌ |
-| **Pure Swift Native macOS (Zero Electron)** | ✅ Pure Swift | ❌ Web / PWA | ❌ Electron / Web | ✅ Native |
-| **Sketchy ↔ Architectural One-Click Toggle** | ✅ Dual Engine | Sketchy only | Architectural only | ❌ |
-| **Native Multi-Layout Mind Maps & Tables** | ✅ First-Class | ❌ | Partial | ❌ |
-| **Real Local Folders + Visual Gallery** | ✅ Local-First | Manual files | Manual files | iCloud only |
-| **Mermaid & `.excalidraw` Round-Trip** | ✅ Bidirectional | Import only | Partial | ❌ |
-| **Open Source & Free Forever** | ✅ MIT | ✅ MIT | ✅ Apache-2.0 | Closed |
+| Capability | Noda | Excalidraw | Draw.io | Obsidian Canvas | Apple Freeform |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Claude Code & Codex CLI + Agent Skill** | ✅ Built-in + Live Reload | ❌ | ❌ | Manual JSON | ❌ |
+| **Pure Swift Native macOS (Zero Electron)** | ✅ Pure Swift | ❌ Web / PWA | ❌ Electron / Web | ❌ Electron | ✅ Native |
+| **Sketchy ↔ Architectural One-Click Toggle** | ✅ Dual Engine | Sketchy only | Architectural only | Note cards | ❌ |
+| **Native Multi-Layout Mind Maps & Tables** | ✅ First-Class | ❌ | Partial | Markdown cards | ❌ |
+| **Real Local Folders + Visual Gallery** | ✅ Local-First | Manual files | Manual files | ✅ Local vault | iCloud only |
+| **Mermaid & `.excalidraw` Round-Trip** | ✅ Bidirectional | Import only | Partial | Via plugins | ❌ |
+| **Open Source & Free Forever** | ✅ MIT | ✅ MIT | ✅ Apache-2.0 | Closed | Closed |
 
-> Read the full task-by-task guide: [Noda vs Excalidraw vs Draw.io vs Freeform vs Miro (2026)](https://woodui.com/noda/en/blog/best-macos-whiteboard-diagram-tools-comparison/)
+> Read the full guides: [2026 macOS Whiteboard Comparison (incl. Miro & Canva)](https://woodui.com/noda/en/blog/best-macos-whiteboard-diagram-tools-comparison/) · [Obsidian Canvas vs Noda](https://woodui.com/noda/en/blog/obsidian-canvas-vs-noda/)
 
 ---
 

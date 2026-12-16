@@ -184,18 +184,18 @@ noda schema   # 查看完整 CanvasPatchBatch JSON 协议定义
 
 ## 为什么选择诺达画板
 
-| 特性 | 诺达画板（Noda） | Excalidraw | Draw.io | Apple 无边记 |
-| :--- | :---: | :---: | :---: | :---: |
-| **Claude Code & Codex CLI + Agent Skill** | ✅ 内置 + 热重载 | ❌ | ❌ | ❌ |
-| **纯原生 macOS 性能（零 Electron）** | ✅ 纯 Swift 原生 | ❌ Web / PWA | ❌ Electron / Web | ✅ 原生 |
-| **手绘质感 ↔ 精准架构一键切换** | ✅ 双引擎 | 仅手绘 | 仅架构 | ❌ |
-| **原生思维导图（多布局）& 交互表格** | ✅ 深度原生 | ❌ | 部分支持 | ❌ |
-| **真实本地文件夹 + 缩略图画廊** | ✅ 本地优先 | 需手动管理 | 需手动管理 | 仅 iCloud |
-| **中文拼音全文秒搜 + Spotlight** | ✅ 毫秒跨画板 | ❌ | ❌ | 基础搜索 |
-| **Mermaid & Excalidraw 双向互通** | ✅ 均支持 | 仅单向导入 | 部分支持 | ❌ |
-| **开源 & 永久免费** | ✅ MIT 开源 | ✅ MIT | ✅ Apache-2.0 | 免费闭源 |
+| 特性 | 诺达画板（Noda） | Excalidraw | Draw.io | Obsidian Canvas | Apple 无边记 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Claude Code & Codex CLI + Agent Skill** | ✅ 内置 + 热重载 | ❌ | ❌ | 需手改 JSON | ❌ |
+| **纯原生 macOS 性能（零 Electron）** | ✅ 纯 Swift 原生 | ❌ Web / PWA | ❌ Electron / Web | ❌ Electron | ✅ 原生 |
+| **手绘质感 ↔ 精准架构一键切换** | ✅ 双引擎 | 仅手绘 | 仅架构 | 卡片连线 | ❌ |
+| **原生思维导图（多布局）& 交互表格** | ✅ 深度原生 | ❌ | 部分支持 | Markdown 卡片 | ❌ |
+| **真实本地文件夹 + 缩略图画廊** | ✅ 本地优先 | 需手动管理 | 需手动管理 | ✅ 本地 Vault | 仅 iCloud |
+| **中文拼音全文秒搜 + Spotlight** | ✅ 毫秒跨画板 | ❌ | ❌ | 库内搜索 | 基础搜索 |
+| **Mermaid & Excalidraw 双向互通** | ✅ 均支持 | 仅单向导入 | 部分支持 | 需插件 | ❌ |
+| **开源 & 永久免费** | ✅ MIT 开源 | ✅ MIT | ✅ Apache-2.0 | 免费闭源 | 免费闭源 |
 
-> 阅读完整选型分析：[2026 macOS 白板与架构画图工具对比（Noda vs Excalidraw vs Draw.io vs 无边记 vs Miro）](https://woodui.com/noda/blog/best-macos-whiteboard-diagram-tools-comparison/)
+> 阅读完整选型指南：[2026 Mac 白板与画图工具对比（含 Miro / Canva 白板）](https://woodui.com/noda/blog/best-macos-whiteboard-diagram-tools-comparison/) · [Obsidian Canvas vs 诺达画板](https://woodui.com/noda/blog/obsidian-canvas-vs-noda/)
 
 ---
 
