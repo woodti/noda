@@ -30,6 +30,9 @@
   <a href="https://t.me/noda_mac">
     <img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram Group" />
   </a>
+  <a href="#community">
+    <img src="https://img.shields.io/badge/WeChat-%E5%BE%AE%E4%BF%A1%E4%BA%A4%E6%B5%81%E7%BE%A4-07C160?style=flat-square&logo=wechat&logoColor=white" alt="WeChat Group" />
+  </a>
 </p>
 
 <p>
@@ -38,6 +41,7 @@
   <a href="#why-noda"><b>Comparison</b></a> ·
   <a href="#installation"><b>Install</b></a> ·
   <a href="https://woodui.com/noda/en/templates/"><b>Templates</b></a> ·
+  <a href="#community"><b>WeChat / TG</b></a> ·
   <a href="README.zh-CN.md"><b>简体中文</b></a>
 </p>
 
@@ -61,6 +65,8 @@
 
 > **Stop settling for static ASCII or throwaway Mermaid blocks in chat.**
 > Noda gives **Claude Code**, **Codex**, and other coding agents a native CLI (`noda`) and Agent Skill to create, inspect, surgically patch, and export real diagrams — while you drag, re-route, restyle, and polish them in a **3.5 MB pure Swift macOS app** with zero Electron, 120Hz zoom, and local-first `.noda` files.
+>
+> 🌐 **Website**: [woodui.com/noda](https://woodui.com/noda/en/) ｜ 🧩 **Templates**: [woodui.com/noda/en/templates](https://woodui.com/noda/en/templates/) ｜ 💬 **Community**: [WeChat Group (微信交流群)](#community) · [Telegram](https://t.me/noda_mac)
 
 ---
 
@@ -281,17 +287,30 @@ Noda is built in pure Swift with zero third-party dependencies, inspired by and 
 - [Mermaid](https://github.com/mermaid-js/mermaid) — text-to-diagram & diagram-to-text workflows
 - [Homebrew](https://github.com/Homebrew/brew) — effortless macOS installation
 
-- Join the [Telegram Community](https://t.me/noda_mac) to share diagrams, custom `SKILL.md` prompts, or feedback.
+- Join our [WeChat Group (Noda 诺达画板交流群)](#community) or [Telegram Community](https://t.me/noda_mac) to share diagrams, custom `SKILL.md` prompts, or feedback.
 - Issues and Pull Requests are very welcome.
 - Licensed under the [MIT License](LICENSE).
 
+<a id="community"></a>
+
 <div align="center">
   <br />
-  <a href="https://t.me/noda_mac">
-    <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="Join Noda Telegram Group" />
-  </a>
+  <table>
+    <tr>
+      <td align="center" width="220">
+        <img src="docs/assets/wechat-qr.png" width="160" alt="Noda 诺达画板微信交流群二维码" />
+        <br />
+        <sub><b>WeChat Group · Noda 诺达画板交流群</b><br />Scan with WeChat to join</sub>
+      </td>
+      <td align="center" width="220">
+        <a href="https://t.me/noda_mac">
+          <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="Join Noda Telegram Group" />
+        </a>
+        <br />
+        <sub><b>Telegram Group</b><br /><a href="https://t.me/noda_mac">t.me/noda_mac</a></sub>
+      </td>
+    </tr>
+  </table>
   <br />
-  <sub>Scan or click to join the <a href="https://t.me/noda_mac">Noda Telegram Group (t.me/noda_mac)</a></sub>
-  <br /><br />
   <sub>Made with Swift for macOS · Built for humans and AI coding agents</sub>
 </div>
