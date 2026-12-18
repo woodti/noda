@@ -4,9 +4,9 @@
 
 # 诺达画板 · Noda
 
-### 让 Claude Code 和 Codex 帮你画架构图，你在 Mac 原生白板接着改
+### 纯 Swift 零依赖、零 Electron、本地优先的轻量 macOS 原生无限白板，支持 AI Agent
 
-*Excalidraw 手绘温度 × Draw.io 架构精度 · 内置 `noda` CLI 与 Agent Skill · 纯 Swift 零 Electron*
+*Excalidraw 手绘温度 × Draw.io 架构精度 · 约 5 MB 轻量化体积 · 内置 `noda` CLI &amp; Claude Code / Codex Skill*
 
 <p>
   <a href="https://woodui.com/noda/"><img src="https://img.shields.io/badge/Website-woodui.com%2Fnoda-4263EB?style=flat-square" alt="官方网站" /></a>
@@ -50,8 +50,8 @@
 
 ---
 
-> **别再满足于聊天框里改不动的静态 ASCII 或 Mermaid 代码块。**
-> **诺达画板（Noda）** 是一款纯 Swift 零第三方依赖、零 Electron、本地优先的 **macOS 原生无限白板与架构画图工具**（MIT 永久免费开源），内置 **`noda` 命令行工具** 与 **Agent Skill**：让 **Claude Code**、**Codex**、**Cursor**、**OpenCode** 直接读代码库新建和局部修改真正的 `.noda` 画板并自动弹开，你在 120Hz 原生画布里随时拖拽微调、一键切换手绘/工程蓝图画风、导出 2× 高清 PNG/SVG。
+> **纯 Swift 零第三方依赖、零 Electron、本地优先、体积小巧的 macOS 原生无限白板与架构画图工具（MIT 永久免费开源）。**
+> 融合 **Excalidraw 手绘质感** 与 **Draw.io 精准架构风**，自带多布局思维导图、可编辑表格、本地文件夹画廊与毫秒级拼音搜索；同时原生支持 **AI Agent**（内置 `noda` CLI 与 Agent Skill，支持 **Claude Code**、**Codex**、**Cursor**、**OpenCode** 直接建图、局部补丁改图与实时热重载，也可在应用内接入 DeepSeek / Ollama / Apple Intelligence）。
 >
 > 🌐 **官网**：[woodui.com/noda](https://woodui.com/noda/) · 🧩 **免费模板中心**：[10 套开源模板](https://woodui.com/noda/templates/) · 📖 **CLI 文档**：[CLI 与 Agent Skill 指南](https://woodui.com/noda/docs/cli-and-agent-skill/)
 

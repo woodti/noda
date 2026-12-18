@@ -4,9 +4,9 @@
 
 # Noda
 
-### Let Claude Code & Codex draw architecture diagrams — then refine them natively on macOS.
+### Pure Swift, zero-Electron, local-first lightweight native macOS whiteboard — built with AI Agent support.
 
-*Excalidraw sketchy warmth × Draw.io architectural precision · Built-in `noda` CLI & Agent Skill · Pure Swift, zero Electron*
+*Excalidraw sketchy warmth × Draw.io architectural precision · Lightweight (~5 MB) · Built-in `noda` CLI &amp; Claude Code / Codex Skill*
 
 <p>
   <a href="https://woodui.com/noda/en/"><img src="https://img.shields.io/badge/Website-woodui.com%2Fnoda-4263EB?style=flat-square" alt="Official Website" /></a>
@@ -50,8 +50,8 @@
 
 ---
 
-> **Stop settling for static ASCII art or throwaway Mermaid blocks in terminal chat.**
-> **Noda** is a local-first, **pure Swift macOS whiteboard and diagramming app** (zero Electron, zero third-party dependencies, MIT open source) with a bundled **`noda` CLI** and **Agent Skill**. Let **Claude Code**, **Codex**, **Cursor**, or **OpenCode** scan your codebase and create or surgically patch real `.noda` diagrams — while you drag layouts, toggle Sketchy ↔ Engineering Blueprint styles, and export 2× Retina PNG/SVG at 120Hz.
+> **A pure Swift, zero-dependency, zero-Electron, local-first lightweight native macOS infinite whiteboard and diagramming app (MIT open source).**
+> Combines **Excalidraw sketchy warmth** with **Draw.io architectural precision**, native mind maps, editable Markdown tables, real local folders, and instant search — plus first-class **AI Agent support** via the bundled **`noda` CLI** and **Agent Skill** so **Claude Code**, **Codex**, **Cursor**, and **OpenCode** can create, surgically patch, and live-reload real `.noda` boards on your Mac.
 >
 > 🌐 **Website**: [woodui.com/noda/en](https://woodui.com/noda/en/) · 🧩 **Free Templates**: [Template Center](https://woodui.com/noda/en/templates/) · 📖 **CLI Guide**: [CLI & Agent Skill Docs](https://woodui.com/noda/en/docs/cli-and-agent-skill/)
 
