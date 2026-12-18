@@ -18,11 +18,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7950F2?style=flat-square" alt="MIT License" /></a>
   <a href="https://linux.do/"><img src="https://img.shields.io/badge/LINUX%20DO-Community-f8c12c?style=flat-square" alt="LINUX DO" /></a>
   <a href="https://t.me/noda_mac"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram" /></a>
+  <a href="#community"><img src="https://img.shields.io/badge/WeChat-Group-07C160?style=flat-square&logo=wechat&logoColor=white" alt="WeChat Group" /></a>
 </p>
 
 <p>
-  <a href="README.md">English</a> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.md">简体中文</a> ·
+  <a href="README.en.md">English</a> ·
   <a href="README.zh-TW.md">繁體中文</a> ·
   <b>日本語</b> ·
   <a href="README.ko.md">한국어</a> ·
@@ -149,11 +150,24 @@ brew install --cask woodti/tap/noda
 
 [LINUX DO](https://linux.do/) コミュニティで公開され、[Excalidraw](https://github.com/excalidraw/excalidraw)・[Rough.js](https://github.com/rough-stuff/rough)・[Draw.io](https://github.com/jgraph/drawio)・[tldraw](https://github.com/tldraw/tldraw)・[Mermaid](https://github.com/mermaid-js/mermaid)・[Homebrew](https://github.com/Homebrew/brew) の思想とオープンフォーマットに敬意を表します。[MIT License](LICENSE) の下で公開されています。
 
+<a id="community"></a>
+
 <div align="center">
   <br />
-  <a href="https://t.me/noda_mac">
-    <img src="docs/assets/telegram-qr.png" width="156" height="156" alt="Noda Telegram コミュニティ" />
-  </a>
-  <br />
-  <sub><a href="https://t.me/noda_mac">Telegram コミュニティ（t.me/noda_mac）</a></sub>
+  <table>
+    <tr>
+      <td align="center" width="220">
+        <img src="docs/assets/wechat-qr.png" width="160" alt="Noda WeChat コミュニティ" />
+        <br />
+        <sub><b>WeChat グループ · Noda 交流群</b><br />WeChat でスキャンして参加</sub>
+      </td>
+      <td align="center" width="220">
+        <a href="https://t.me/noda_mac">
+          <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="Noda Telegram コミュニティ" />
+        </a>
+        <br />
+        <sub><b>Telegram コミュニティ</b><br /><a href="https://t.me/noda_mac">t.me/noda_mac</a></sub>
+      </td>
+    </tr>
+  </table>
 </div>

@@ -18,11 +18,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7950F2?style=flat-square" alt="MIT License" /></a>
   <a href="https://linux.do/"><img src="https://img.shields.io/badge/LINUX%20DO-Community-f8c12c?style=flat-square" alt="LINUX DO" /></a>
   <a href="https://t.me/noda_mac"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram" /></a>
+  <a href="#community"><img src="https://img.shields.io/badge/WeChat-Group-07C160?style=flat-square&logo=wechat&logoColor=white" alt="WeChat Group" /></a>
 </p>
 
 <p>
-  <a href="README.md">English</a> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.md">简体中文</a> ·
+  <a href="README.en.md">English</a> ·
   <a href="README.zh-TW.md">繁體中文</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -139,11 +140,24 @@ brew install --cask woodti/tap/noda
 
 Partagé avec la communauté [LINUX DO](https://linux.do/). Inspiré par [Excalidraw](https://github.com/excalidraw/excalidraw), [Rough.js](https://github.com/rough-stuff/rough), [Draw.io](https://github.com/jgraph/drawio), [tldraw](https://github.com/tldraw/tldraw), [Mermaid](https://github.com/mermaid-js/mermaid) et [Homebrew](https://github.com/Homebrew/brew). Publié sous [MIT License](LICENSE).
 
+<a id="community"></a>
+
 <div align="center">
   <br />
-  <a href="https://t.me/noda_mac">
-    <img src="docs/assets/telegram-qr.png" width="156" height="156" alt="Communauté Telegram Noda" />
-  </a>
-  <br />
-  <sub><a href="https://t.me/noda_mac">Communauté Telegram (t.me/noda_mac)</a></sub>
+  <table>
+    <tr>
+      <td align="center" width="220">
+        <img src="docs/assets/wechat-qr.png" width="160" alt="Groupe WeChat Noda" />
+        <br />
+        <sub><b>Groupe WeChat · Noda</b><br />Scanner avec WeChat</sub>
+      </td>
+      <td align="center" width="220">
+        <a href="https://t.me/noda_mac">
+          <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="Communauté Telegram Noda" />
+        </a>
+        <br />
+        <sub><b>Communauté Telegram</b><br /><a href="https://t.me/noda_mac">t.me/noda_mac</a></sub>
+      </td>
+    </tr>
+  </table>
 </div>
