@@ -180,14 +180,19 @@ public final class BoardStore {
     public var isRunningQuickAI: Bool = false
     public var statusMessage: String?
 
-    // Local workspace, folders & skills
+    // Local workspace, folders, external opened boards & skills
     public let workspace: WorkspaceManager
     public let skillLibrary: SkillLibrary
     public var boards: [BoardSummary] = []
+    public var externalBoards: [BoardSummary] = []
     public var folders: [BoardFolder] = []
     /// `nil` = 全部画板; `""` = 根目录未分组; `"A/B"` = 指定文件夹路径
     public var selectedFolderFilter: String? = nil
     public var showPinnedOnly: Bool = false
+
+    private var trackedExternalURLs: [URL] = []
+    private let shouldPersistExternalBoards: Bool
+    public private(set) var hasUnsavedChanges: Bool = false
 
     // Internal clipboard for copy/paste elements
     private var clipboardElements: [CanvasElement] = []
@@ -223,15 +228,20 @@ public final class BoardStore {
     ) {
         self.workspace = workspace
         self.skillLibrary = skillLibrary
+        self.shouldPersistExternalBoards = loadInitialWorkspace
         self.document = BoardDocument.sampleWelcomeBoard()
         loadPersistedAISettings()
         loadPersistedHistory()
+        if loadInitialWorkspace {
+            loadPersistedExternalBoards()
+        }
         reloadSkills()
         if loadInitialWorkspace {
             refreshBoards()
             if let latest = boards.first, let loaded = try? workspace.load(from: latest.url) {
                 self.document = loaded
                 self.currentFileURL = latest.url
+                self.hasUnsavedChanges = false
             } else {
                 saveCurrentBoard(silent: true)
             }
@@ -338,6 +348,7 @@ public final class BoardStore {
 
     public func bumpRevision() {
         document.updatedAt = Date()
+        hasUnsavedChanges = true
         spatialIndex.rebuild(from: document.elements)
         canvasRevision &+= 1
     }
@@ -1421,6 +1432,205 @@ public final class BoardStore {
     public func refreshBoards() {
         boards = workspace.listBoards()
         folders = workspace.listFolders()
+        refreshExternalBoards()
+    }
+
+    public func trackExternalBoard(at url: URL) {
+        let stdURL = url.standardizedFileURL
+        guard stdURL.pathExtension.lowercased() == BoardDocument.fileExtension,
+              !workspace.isInsideWorkspace(stdURL) else {
+            return
+        }
+        if !trackedExternalURLs.contains(where: { $0.standardizedFileURL == stdURL }) {
+            trackedExternalURLs.append(stdURL)
+            persistExternalBoards()
+        }
+        refreshExternalBoards()
+    }
+
+    public func removeExternalBoard(_ summary: BoardSummary) {
+        let stdURL = summary.url.standardizedFileURL
+        trackedExternalURLs.removeAll { $0.standardizedFileURL == stdURL }
+        persistExternalBoards()
+        refreshExternalBoards()
+        if currentFileURL?.standardizedFileURL == stdURL {
+            if let next = boards.first ?? externalBoards.first {
+                openBoard(at: next.url)
+            } else {
+                createNewBoard()
+            }
+        }
+    }
+
+    private func refreshExternalBoards() {
+        var validURLs: [URL] = []
+        var summaries: [BoardSummary] = []
+        var seen: Set<String> = []
+        let workspacePaths = Set(boards.map { $0.url.standardizedFileURL.path })
+
+        for url in trackedExternalURLs {
+            let stdURL = url.standardizedFileURL
+            let path = stdURL.path
+            guard !seen.contains(path), !workspacePaths.contains(path) else { continue }
+            guard FileManager.default.fileExists(atPath: path),
+                  let summary = workspace.boardSummary(for: stdURL) else {
+                continue
+            }
+            seen.insert(path)
+            validURLs.append(stdURL)
+            summaries.append(summary)
+        }
+
+        if validURLs.count != trackedExternalURLs.count {
+            trackedExternalURLs = validURLs
+            persistExternalBoards()
+        }
+        externalBoards = summaries
+    }
+
+    /// Builds a deterministic, flicker-free 3-level sidebar hierarchy: Project (Folder) -> Board -> Page.
+    /// Includes both workspace folders and externally opened `.noda` files grouped by parent folder.
+    public func sidebarProjectGroups(filter: String = "") -> [BoardProjectGroup] {
+        let query = filter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        func liveOverlay(_ summary: BoardSummary) -> BoardSummary {
+            guard currentFileURL?.standardizedFileURL == summary.url.standardizedFileURL else {
+                return summary
+            }
+            var live = summary
+            live.title = document.title
+            live.renderStyle = document.renderStyle
+            live.themePreset = document.themePreset
+            live.pageCount = document.pages.count
+            live.elementCount = document.pages.reduce(0) { $0 + $1.elements.count }
+            live.pages = document.pages.map { PageSummary(id: $0.id, name: $0.name, elementCount: $0.elements.count) }
+            return live
+        }
+
+        func stableSort(_ list: [BoardSummary]) -> [BoardSummary] {
+            list.sorted { a, b in
+                if a.isPinned != b.isPinned { return a.isPinned && !b.isPinned }
+                let cmp = a.title.localizedStandardCompare(b.title)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return a.url.path < b.url.path
+            }
+        }
+
+        func boardMatches(_ board: BoardSummary, projectName: String) -> Bool {
+            guard !query.isEmpty else { return true }
+            if projectName.lowercased().contains(query) { return true }
+            if board.title.lowercased().contains(query) { return true }
+            if board.folderPath.lowercased().contains(query) { return true }
+            return board.pages.contains { $0.name.lowercased().contains(query) }
+        }
+
+        // 1. Workspace boards grouped by relative folder path
+        var workspaceByFolder: [String: [BoardSummary]] = [:]
+        for summary in boards {
+            workspaceByFolder[summary.folderPath, default: []].append(liveOverlay(summary))
+        }
+
+        // Ensure all workspace folders (including empty ones) appear as projects
+        let flatFolderPaths = workspace.flatFolders().map(\.relativePath)
+        for path in flatFolderPaths where workspaceByFolder[path] == nil {
+            workspaceByFolder[path] = []
+        }
+
+        var groups: [BoardProjectGroup] = []
+
+        // Root default workspace group
+        let rootName = L10n.t("默认工作区")
+        let rootBoards = stableSort((workspaceByFolder[""] ?? []).filter { boardMatches($0, projectName: rootName) })
+        if !rootBoards.isEmpty || (query.isEmpty && flatFolderPaths.isEmpty && externalBoards.isEmpty) {
+            groups.append(
+                BoardProjectGroup(
+                    id: "",
+                    name: rootName,
+                    subtitle: nil,
+                    folderPath: "",
+                    isExternal: false,
+                    boards: rootBoards
+                )
+            )
+        }
+
+        // Workspace subfolders sorted deterministically
+        let sortedWorkspaceFolders = workspaceByFolder.keys
+            .filter { !$0.isEmpty }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+
+        for folderPath in sortedWorkspaceFolders {
+            let folderMatchesQuery = query.isEmpty || folderPath.lowercased().contains(query)
+            let items = stableSort((workspaceByFolder[folderPath] ?? []).filter { boardMatches($0, projectName: folderPath) })
+            if !items.isEmpty || (query.isEmpty && flatFolderPaths.contains(folderPath)) || (folderMatchesQuery && !items.isEmpty) {
+                groups.append(
+                    BoardProjectGroup(
+                        id: folderPath,
+                        name: folderPath,
+                        subtitle: nil,
+                        folderPath: folderPath,
+                        isExternal: false,
+                        boards: items
+                    )
+                )
+            }
+        }
+
+        // 2. External opened `.noda` files grouped by their parent folder
+        var externalByDir: [String: [BoardSummary]] = [:]
+        for summary in externalBoards {
+            let dirPath = summary.url.deletingLastPathComponent().standardizedFileURL.path
+            externalByDir[dirPath, default: []].append(liveOverlay(summary))
+        }
+        // Also ensure currently active external `.noda` board is always visible even before refresh
+        if let activeURL = currentFileURL?.standardizedFileURL,
+           activeURL.pathExtension.lowercased() == BoardDocument.fileExtension,
+           !workspace.isInsideWorkspace(activeURL) {
+            let dirPath = activeURL.deletingLastPathComponent().standardizedFileURL.path
+            let alreadyPresent = externalByDir[dirPath]?.contains(where: { $0.url.standardizedFileURL == activeURL }) ?? false
+            if !alreadyPresent {
+                let activeSummary = BoardSummary(
+                    id: document.id,
+                    title: document.title,
+                    url: activeURL,
+                    folderPath: activeURL.deletingLastPathComponent().lastPathComponent,
+                    updatedAt: document.updatedAt,
+                    elementCount: document.pages.reduce(0) { $0 + $1.elements.count },
+                    pageCount: document.pages.count,
+                    pages: document.pages.map { PageSummary(id: $0.id, name: $0.name, elementCount: $0.elements.count) },
+                    renderStyle: document.renderStyle,
+                    themePreset: document.themePreset,
+                    isPinned: false,
+                    isExternal: true
+                )
+                externalByDir[dirPath, default: []].append(activeSummary)
+            }
+        }
+
+        let sortedExternalDirs = externalByDir.keys.sorted {
+            URL(fileURLWithPath: $0).lastPathComponent.localizedStandardCompare(
+                URL(fileURLWithPath: $1).lastPathComponent
+            ) == .orderedAscending
+        }
+        for dirPath in sortedExternalDirs {
+            let dirName = URL(fileURLWithPath: dirPath).lastPathComponent
+            let abbreviated = (dirPath as NSString).abbreviatingWithTildeInPath
+            let items = stableSort((externalByDir[dirPath] ?? []).filter { boardMatches($0, projectName: dirName) })
+            if !items.isEmpty {
+                groups.append(
+                    BoardProjectGroup(
+                        id: "ext::\(dirPath)",
+                        name: dirName,
+                        subtitle: abbreviated,
+                        folderPath: nil,
+                        isExternal: true,
+                        boards: items
+                    )
+                )
+            }
+        }
+
+        return groups
     }
 
     public func createFolder(name: String, parentPath: String = "") {
@@ -1515,7 +1725,9 @@ public final class BoardStore {
     }
 
     public func createNewBoard(title: String = L10n.t("未命名画板"), inFolder folderPath: String? = nil, style: RenderStyle? = nil) {
-        saveCurrentBoard(silent: true)
+        if hasUnsavedChanges {
+            saveCurrentBoard(silent: true)
+        }
         history.clear()
         selectedIDs.removeAll()
         editingElementID = nil
@@ -1531,18 +1743,25 @@ public final class BoardStore {
             currentFileURL = try workspace.save(document, to: nil, inFolder: targetFolder)
         } catch {}
         isGalleryVisible = false
+        hasUnsavedChanges = false
+        spatialIndex.rebuild(from: document.elements)
         refreshBoards()
-        bumpRevision()
+        canvasRevision &+= 1
     }
 
     public func openBoard(at url: URL, pageID: UUID? = nil, focusElementID: UUID? = nil) {
         if currentFileURL?.standardizedFileURL == url.standardizedFileURL {
             reloadFromExternalChange(at: url, pageID: pageID, focusElementID: focusElementID)
+            if let pageID, document.activePageID != pageID {
+                selectPage(pageID)
+            }
             isGalleryVisible = false
             return
         }
         do {
-            saveCurrentBoard(silent: true)
+            if hasUnsavedChanges {
+                saveCurrentBoard(silent: true)
+            }
             var loaded = try workspace.load(from: url)
             if let pageID, loaded.pages.contains(where: { $0.id == pageID }) {
                 loaded.activePageID = pageID
@@ -1551,15 +1770,21 @@ public final class BoardStore {
             selectedIDs.removeAll()
             editingElementID = nil
             document = loaded
-            currentFileURL = url.pathExtension.lowercased() == BoardDocument.fileExtension ? url : nil
+            let isNodaFile = url.pathExtension.lowercased() == BoardDocument.fileExtension
+            currentFileURL = isNodaFile ? url.standardizedFileURL : nil
             isGalleryVisible = false
+            hasUnsavedChanges = false
+            if isNodaFile && !workspace.isInsideWorkspace(url) {
+                trackExternalBoard(at: url)
+            }
+            spatialIndex.rebuild(from: document.elements)
             recomputeSearchMatches()
             if let targetID = focusElementID {
                 centerOn(elementID: targetID)
             } else {
                 zoomToFit()
             }
-            bumpRevision()
+            canvasRevision &+= 1
             statusMessage = L10n.f("已打开「%@」", loaded.title)
         } catch {
             statusMessage = L10n.f("打开失败：%@", error.localizedDescription)
@@ -1622,7 +1847,11 @@ public final class BoardStore {
     public func saveCurrentBoard(to explicitURL: URL? = nil, silent: Bool = false) {
         do {
             let savedURL = try workspace.save(document, to: explicitURL ?? currentFileURL)
-            currentFileURL = savedURL
+            currentFileURL = savedURL.standardizedFileURL
+            hasUnsavedChanges = false
+            if !workspace.isInsideWorkspace(savedURL) {
+                trackExternalBoard(at: savedURL)
+            }
             let folderRel = workspace.relativeFolderPath(forFile: savedURL)
             searchIndex.upsert(document: document, url: savedURL, folderPath: folderRel)
             let docCopy = document
@@ -1678,5 +1907,18 @@ public final class BoardStore {
            let decoded = try? JSONDecoder().decode([AIGenerationRecord].self, from: data) {
             aiHistory = decoded
         }
+    }
+
+    private func persistExternalBoards() {
+        guard shouldPersistExternalBoards else { return }
+        let paths = trackedExternalURLs.map { $0.standardizedFileURL.path }
+        UserDefaults.standard.set(paths, forKey: "noda.externalBoards.v1")
+    }
+
+    private func loadPersistedExternalBoards() {
+        guard let paths = UserDefaults.standard.stringArray(forKey: "noda.externalBoards.v1") else { return }
+        trackedExternalURLs = paths
+            .map { URL(fileURLWithPath: $0).standardizedFileURL }
+            .filter { FileManager.default.fileExists(atPath: $0.path) && !workspace.isInsideWorkspace($0) }
     }
 }

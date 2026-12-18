@@ -1147,4 +1147,82 @@ struct NodaCoreTests {
         #expect(store.isSidebarVisible == true)
         #expect(store.isInspectorVisible == true)
     }
+
+    @Test("Sidebar tracks external .noda files, builds stable Project -> Board -> Page tree, and avoids focus jumping on board switch (#7)")
+    @MainActor
+    func sidebarExternalBoardsStableOrderAndHierarchy() throws {
+        let baseTmp = FileManager.default.temporaryDirectory.appendingPathComponent("noda-issue7-\(UUID().uuidString)", isDirectory: true)
+        let wsDir = baseTmp.appendingPathComponent("Workspace", isDirectory: true)
+        let extProjectDir = baseTmp.appendingPathComponent("ExternalRepo", isDirectory: true)
+        try FileManager.default.createDirectory(at: wsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: extProjectDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: baseTmp) }
+
+        let ws = WorkspaceManager(rootURL: wsDir)
+        let store = BoardStore(workspace: ws, loadInitialWorkspace: false)
+
+        // 1. Create two workspace boards and one subfolder project board
+        store.createNewBoard(title: "Alpha Architecture")
+        let alphaURL = try #require(store.currentFileURL)
+        store.addPage(name: "Data Flow")
+        store.createNewBoard(title: "Beta Notes")
+        let betaURL = try #require(store.currentFileURL)
+        store.createFolder(name: "Payments")
+        store.createNewBoard(title: "Checkout Flow", inFolder: "Payments")
+
+        // 2. Create an external .noda file outside default workspace
+        let extDoc = BoardDocument(
+            title: "External System Design",
+            pages: [
+                BoardPage(name: "Overview"),
+                BoardPage(name: "Sequence"),
+            ]
+        )
+        let extURL = extProjectDir.appendingPathComponent("external-design.noda")
+        try extDoc.encodeJSON().write(to: extURL, options: .atomic)
+
+        // Opening external file tracks it in externalBoards and surfaces its parent folder as a Project
+        store.openBoard(at: extURL)
+        #expect(store.currentFileURL?.standardizedFileURL == extURL.standardizedFileURL)
+        #expect(store.externalBoards.count == 1)
+        #expect(store.externalBoards[0].isExternal == true)
+        #expect(store.externalBoards[0].pages.count == 2)
+
+        // 3. Bug #7-2 regression check: switching back and forth between Alpha & Beta must NOT reorder list or mutate updatedAt!
+        let initialAlphaTimestamp = try ws.load(from: alphaURL).updatedAt
+        let initialBetaTimestamp = try ws.load(from: betaURL).updatedAt
+
+        store.openBoard(at: alphaURL)
+        let orderAfterAlpha = store.sidebarProjectGroups().first { $0.id == "" }?.boards.map(\.title)
+        #expect(orderAfterAlpha == ["Alpha Architecture", "Beta Notes"])
+        #expect(store.hasUnsavedChanges == false)
+
+        store.openBoard(at: betaURL)
+        let orderAfterBeta = store.sidebarProjectGroups().first { $0.id == "" }?.boards.map(\.title)
+        #expect(orderAfterBeta == ["Alpha Architecture", "Beta Notes"])
+        #expect(try ws.load(from: alphaURL).updatedAt == initialAlphaTimestamp)
+        #expect(try ws.load(from: betaURL).updatedAt == initialBetaTimestamp)
+
+        // 4. Verify 3-level Project -> Board -> Page hierarchy & cross-level filtering
+        let groups = store.sidebarProjectGroups()
+        #expect(groups.contains { $0.id == "" && $0.boards.count == 2 })
+        #expect(groups.contains { $0.id == "Payments" && $0.boards.count == 1 })
+        #expect(groups.contains { $0.isExternal && $0.name == "ExternalRepo" && $0.boards.count == 1 })
+
+        let filteredByPage = store.sidebarProjectGroups(filter: "Data Flow")
+        #expect(filteredByPage.count == 1)
+        #expect(filteredByPage[0].boards.map(\.title) == ["Alpha Architecture"])
+
+        // 5. Clicking a page inside a different board opens directly to that page
+        let extPage2ID = extDoc.pages[1].id
+        store.openBoard(at: extURL, pageID: extPage2ID)
+        #expect(store.currentFileURL?.standardizedFileURL == extURL.standardizedFileURL)
+        #expect(store.document.activePageID == extPage2ID)
+
+        // 6. Removing external board from sidebar does NOT delete the file on disk
+        let extSummary = try #require(store.externalBoards.first)
+        store.removeExternalBoard(extSummary)
+        #expect(store.externalBoards.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: extURL.path))
+    }
 }

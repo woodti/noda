@@ -140,128 +140,14 @@ struct BottomOverlayBarsView: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
-            HStack(alignment: .bottom, spacing: 10) {
-                // Left: Undo/Redo + Zoom controls
-                HStack(spacing: 5) {
-                    Button { store.undo() } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!store.canUndo)
-                    .help(L10n.t("撤销 (⌘Z)"))
-
-                    Button { store.redo() } label: {
-                        Image(systemName: "arrow.uturn.forward")
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!store.canRedo)
-                    .help(L10n.t("重做 (⇧⌘Z)"))
-
-                    Divider().frame(height: 15)
-
-                    Button { store.zoom(by: 0.85) } label: {
-                        Image(systemName: "minus")
-                            .frame(width: 20, height: 24)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button { store.resetZoom() } label: {
-                        Text("\(Int((store.document.viewport.zoom * 100).rounded()))%")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            .frame(minWidth: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .help(L10n.t("重置缩放 (⌘0)"))
-
-                    Button { store.zoom(by: 1.18) } label: {
-                        Image(systemName: "plus")
-                            .frame(width: 20, height: 24)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button { store.zoomToFit() } label: {
-                        Image(systemName: "viewfinder")
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .help(L10n.t("适配全部内容 (⌘1)"))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .glassEffectID("bottom-zoom", in: bottomGlassNS)
-
-                // Center-left: Multi-Page Tabs Pill
-                HStack(spacing: 4) {
-                    ForEach(store.document.pages) { page in
-                        let isActive = page.id == store.document.activePageID
-                        if renamingPageID == page.id {
-                            TextField(L10n.t("页名"), text: $renameDraft)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 11.5, weight: .medium))
-                                .frame(width: 72)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.accentColor.opacity(0.16), in: Capsule())
-                                .onSubmit {
-                                    store.renamePage(page.id, to: renameDraft)
-                                    renamingPageID = nil
-                                }
-                        } else {
-                            Button {
-                                store.selectPage(page.id)
-                            } label: {
-                                Text(page.name)
-                                    .font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 4)
-                                    .background(
-                                        Capsule().fill(isActive ? Color.accentColor.opacity(0.18) : Color.clear)
-                                    )
-                                    .foregroundStyle(isActive ? Color.accentColor : Color.primary)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button(L10n.t("重命名")) {
-                                    renameDraft = page.name
-                                    renamingPageID = page.id
-                                }
-                                Button(L10n.t("复制当前页")) {
-                                    store.selectPage(page.id)
-                                    store.duplicateActivePage()
-                                }
-                                if store.document.pages.count > 1 {
-                                    Divider()
-                                    Button(L10n.t("删除此页"), role: .destructive) {
-                                        store.deletePage(page.id)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Button {
-                        store.addPage()
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 22, height: 22)
-                    }
-                    .buttonStyle(.plain)
-                    .help(L10n.t("新建分页 (⌘T)"))
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .glassEffectID("bottom-pages", in: bottomGlassNS)
-
-                Spacer()
-
+            VStack(spacing: 8) {
+                // Transient toast floats ABOVE the bottom bar so long board titles never squeeze controls
                 if let message = store.statusMessage {
                     Text(message)
                         .font(.system(size: 11.5, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 380)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .glassEffect(.regular, in: .capsule)
@@ -275,63 +161,199 @@ struct BottomOverlayBarsView: View {
                         }
                 }
 
-                Spacer()
-
-                // Right: Style Switcher + Mermaid Glass Pill + Tinted Liquid Glass AI CTA Pill
-                HStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Picker(L10n.t("渲染风格"), selection: Binding(
-                            get: { store.document.renderStyle },
-                            set: { store.setRenderStyle($0) }
-                        )) {
-                            Text(L10n.t("手绘")).tag(RenderStyle.sketchy)
-                            Text(L10n.t("架构")).tag(RenderStyle.architectural)
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(minWidth: 118)
-                        .fixedSize()
-                        .help(L10n.t("切换 Excalidraw 手绘风 / Draw.io 精准架构风"))
-
-                        Button {
-                            store.isMermaidSheetVisible = true
-                        } label: {
-                            Label("Mermaid", systemImage: "chevron.left.forwardslash.chevron.right")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 4)
+                HStack(alignment: .bottom, spacing: 10) {
+                    // Left: Undo/Redo + Zoom controls
+                    HStack(spacing: 5) {
+                        Button { store.undo() } label: {
+                            Image(systemName: "arrow.uturn.backward")
+                                .frame(width: 24, height: 24)
                         }
                         .buttonStyle(.plain)
-                        .help(L10n.t("Mermaid 双向工作室 (⇧⌘M)"))
+                        .disabled(!store.canUndo)
+                        .help(L10n.t("撤销 (⌘Z)"))
+
+                        Button { store.redo() } label: {
+                            Image(systemName: "arrow.uturn.forward")
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!store.canRedo)
+                        .help(L10n.t("重做 (⇧⌘Z)"))
+
+                        Divider().frame(height: 15)
+
+                        Button { store.zoom(by: 0.85) } label: {
+                            Image(systemName: "minus")
+                                .frame(width: 20, height: 24)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { store.resetZoom() } label: {
+                            Text("\(Int((store.document.viewport.zoom * 100).rounded()))%")
+                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                                .frame(minWidth: 40)
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("重置缩放 (⌘0)"))
+
+                        Button { store.zoom(by: 1.18) } label: {
+                            Image(systemName: "plus")
+                                .frame(width: 20, height: 24)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { store.zoomToFit() } label: {
+                            Image(systemName: "viewfinder")
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("适配全部内容 (⌘1)"))
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
+                    .fixedSize(horizontal: true, vertical: false)
                     .glassEffect(.regular.interactive(), in: .capsule)
-                    .glassEffectID("bottom-style", in: bottomGlassNS)
+                    .glassEffectID("bottom-zoom", in: bottomGlassNS)
+                    .layoutPriority(2)
 
-                    Button {
-                        store.isAISheetVisible = true
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "sparkles")
-                            Text("AI & Skills")
-                            if !store.activeSkillIDs.isEmpty {
-                                Text("\(store.activeSkillIDs.count)")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Color.white.opacity(0.24), in: Capsule())
+                    // Center-left: Multi-Page Tabs Pill (horizontally scrollable so many pages never crush right bar)
+                    HStack(spacing: 4) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 4) {
+                                ForEach(store.document.pages) { page in
+                                    let isActive = page.id == store.document.activePageID
+                                    if renamingPageID == page.id {
+                                        TextField(L10n.t("页名"), text: $renameDraft)
+                                            .textFieldStyle(.plain)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .frame(width: 72)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(Color.accentColor.opacity(0.16), in: Capsule())
+                                            .onSubmit {
+                                                store.renamePage(page.id, to: renameDraft)
+                                                renamingPageID = nil
+                                            }
+                                    } else {
+                                        Button {
+                                            store.selectPage(page.id)
+                                        } label: {
+                                            Text(page.name)
+                                                .font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
+                                                .lineLimit(1)
+                                                .truncationMode(.tail)
+                                                .frame(maxWidth: 140)
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 4)
+                                                .background(
+                                                    Capsule().fill(isActive ? Color.accentColor.opacity(0.18) : Color.clear)
+                                                )
+                                                .foregroundStyle(isActive ? Color.accentColor : Color.primary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .contextMenu {
+                                            Button(L10n.t("重命名")) {
+                                                renameDraft = page.name
+                                                renamingPageID = page.id
+                                            }
+                                            Button(L10n.t("复制当前页")) {
+                                                store.selectPage(page.id)
+                                                store.duplicateActivePage()
+                                            }
+                                            if store.document.pages.count > 1 {
+                                                Divider()
+                                                Button(L10n.t("删除此页"), role: .destructive) {
+                                                    store.deletePage(page.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 8)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            store.addPage()
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .semibold))
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("新建分页 (⌘T)"))
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
-                    .glassEffectID("bottom-ai", in: bottomGlassNS)
-                    .help(L10n.t("打开 AI & Skills 架构工作室 (⇧⌘A)"))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: 420)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .glassEffectID("bottom-pages", in: bottomGlassNS)
+                    .layoutPriority(0)
+
+                    Spacer(minLength: 8)
+
+                    // Right: Style Switcher + Mermaid Glass Pill + Tinted Liquid Glass AI CTA Pill
+                    HStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            Picker(L10n.t("渲染风格"), selection: Binding(
+                                get: { store.document.renderStyle },
+                                set: { store.setRenderStyle($0) }
+                            )) {
+                                Text(L10n.t("手绘")).tag(RenderStyle.sketchy)
+                                Text(L10n.t("架构")).tag(RenderStyle.architectural)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(minWidth: 118)
+                            .fixedSize()
+                            .help(L10n.t("切换 Excalidraw 手绘风 / Draw.io 精准架构风"))
+
+                            Button {
+                                store.isMermaidSheetVisible = true
+                            } label: {
+                                Label("Mermaid", systemImage: "chevron.left.forwardslash.chevron.right")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                            .help(L10n.t("Mermaid 双向工作室 (⇧⌘M)"))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .glassEffectID("bottom-style", in: bottomGlassNS)
+
+                        Button {
+                            store.isAISheetVisible = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "sparkles")
+                                Text("AI & Skills")
+                                    .lineLimit(1)
+                                if !store.activeSkillIDs.isEmpty {
+                                    Text("\(store.activeSkillIDs.count)")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.white.opacity(0.24), in: Capsule())
+                                }
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 8)
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
+                        .glassEffectID("bottom-ai", in: bottomGlassNS)
+                        .help(L10n.t("打开 AI & Skills 架构工作室 (⇧⌘A)"))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
                 }
             }
             .animation(.snappy(duration: 0.26), value: store.statusMessage)

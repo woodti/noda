@@ -8,23 +8,43 @@ struct WorkspaceSidebarView: View {
     @State private var filterText: String = ""
     @State private var isCreatingFolder = false
     @State private var newFolderName = ""
+    @State private var collapsedProjectIDs: Set<String> = []
+    @State private var expandedBoardPaths: Set<String> = []
+    @State private var manuallyCollapsedBoardPaths: Set<String> = []
 
     private var allFlatFolders: [BoardFolder] {
         store.workspace.flatFolders()
     }
 
-    private var filteredBoards: [BoardSummary] {
-        var list = store.boards
-        if let folder = store.selectedFolderFilter {
-            if folder.isEmpty {
-                list = list.filter { $0.folderPath.isEmpty }
-            } else {
-                list = list.filter { $0.folderPath == folder || $0.folderPath.hasPrefix("\(folder)/") }
-            }
+    private var projectGroups: [BoardProjectGroup] {
+        store.sidebarProjectGroups(filter: filterText)
+    }
+
+    private var isSearching: Bool {
+        !filterText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func isProjectExpanded(_ group: BoardProjectGroup) -> Bool {
+        isSearching || !collapsedProjectIDs.contains(group.id)
+    }
+
+    private func isBoardExpanded(_ summary: BoardSummary, isActive: Bool) -> Bool {
+        let path = summary.url.standardizedFileURL.path
+        if isSearching { return !summary.pages.isEmpty }
+        if expandedBoardPaths.contains(path) { return true }
+        if isActive && !manuallyCollapsedBoardPaths.contains(path) { return true }
+        return false
+    }
+
+    private func toggleBoardExpansion(_ summary: BoardSummary, isActive: Bool) {
+        let path = summary.url.standardizedFileURL.path
+        if isBoardExpanded(summary, isActive: isActive) {
+            expandedBoardPaths.remove(path)
+            if isActive { manuallyCollapsedBoardPaths.insert(path) }
+        } else {
+            manuallyCollapsedBoardPaths.remove(path)
+            expandedBoardPaths.insert(path)
         }
-        let q = filterText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return list }
-        return list.filter { $0.title.lowercased().contains(q) || $0.folderPath.lowercased().contains(q) }
     }
 
     var body: some View {
@@ -52,8 +72,16 @@ struct WorkspaceSidebarView: View {
                 skillsTabContent
             }
         }
-        .frame(width: 256)
+        .frame(width: 262)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onChange(of: store.currentFileURL) { _, newURL in
+            guard let path = newURL?.standardizedFileURL.path else { return }
+            manuallyCollapsedBoardPaths.remove(path)
+            // Ensure parent project of the newly opened board is expanded
+            for group in projectGroups where group.boards.contains(where: { $0.url.standardizedFileURL.path == path }) {
+                collapsedProjectIDs.remove(group.id)
+            }
+        }
         .alert(L10n.t("新建文件夹"), isPresented: $isCreatingFolder) {
             TextField(L10n.t("文件夹名称"), text: $newFolderName)
             Button(L10n.t("取消"), role: .cancel) {}
@@ -66,11 +94,11 @@ struct WorkspaceSidebarView: View {
         }
     }
 
-    // MARK: - Tab 1: Local Boards + Folder Filter + Gallery Launcher
+    // MARK: - Tab 1: Hierarchical Project -> Board -> Page Outline
 
     private var boardsTabContent: some View {
         VStack(spacing: 0) {
-            // Quick Gallery + New Board + New Folder row
+            // Quick Gallery + New Folder + New Board row
             HStack(spacing: 6) {
                 Button {
                     withAnimation(.snappy) {
@@ -112,7 +140,7 @@ struct WorkspaceSidebarView: View {
             .padding(.horizontal, 10)
             .padding(.top, 8)
 
-            // Search box
+            // Search box (matches projects, boards, and pages)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
@@ -135,103 +163,15 @@ struct WorkspaceSidebarView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
 
-            // Compact horizontal folder filter chips when folders exist
-            if !allFlatFolders.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5) {
-                        folderChip(title: L10n.t("全部"), selected: store.selectedFolderFilter == nil) {
-                            store.selectedFolderFilter = nil
-                        }
-                        ForEach(allFlatFolders) { f in
-                            folderChip(title: f.name, selected: store.selectedFolderFilter == f.relativePath) {
-                                store.selectedFolderFilter = f.relativePath
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-                }
-            }
-
+            // 3-Level Outline: Project (Folder) -> Board -> Page
             ScrollView {
-                LazyVStack(spacing: 4) {
-                    ForEach(filteredBoards) { summary in
-                        let isActive = store.currentFileURL?.standardizedFileURL == summary.url.standardizedFileURL
-                        Button {
-                            store.openBoard(at: summary.url)
-                        } label: {
-                            HStack(spacing: 9) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(isActive ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.06))
-                                        .frame(width: 28, height: 28)
-                                    Image(systemName: summary.renderStyle == .sketchy ? "scribble" : "square.on.square.dashed")
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 4) {
-                                        if summary.isPinned {
-                                            Image(systemName: "pin.fill")
-                                                .font(.system(size: 9))
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                        Text(summary.title)
-                                            .font(.system(size: 12.5, weight: isActive ? .semibold : .medium))
-                                            .lineLimit(1)
-                                    }
-                                    HStack(spacing: 4) {
-                                        if !summary.folderPath.isEmpty {
-                                            Text(summary.folderPath)
-                                            Text("·")
-                                        }
-                                        Text(L10n.f("%d页 · %d项", summary.pageCount, summary.elementCount))
-                                    }
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(isActive ? Color.accentColor.opacity(0.12) : Color.clear)
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button(summary.isPinned ? L10n.t("取消置顶") : L10n.t("置顶画板")) {
-                                store.togglePinBoard(summary)
-                            }
-                            Button(L10n.t("创建副本")) {
-                                store.duplicateBoard(summary)
-                            }
-                            Menu(L10n.t("移动到文件夹")) {
-                                Button(L10n.t("根目录（未分组）")) {
-                                    store.moveBoard(summary, toFolder: "")
-                                }
-                                ForEach(allFlatFolders) { folder in
-                                    Button(folder.relativePath) {
-                                        store.moveBoard(summary, toFolder: folder.relativePath)
-                                    }
-                                }
-                            }
-                            Button(L10n.t("在 Finder 中显示")) {
-                                NSWorkspace.shared.activateFileViewerSelecting([summary.url])
-                            }
-                            Divider()
-                            Button(L10n.t("删除画板"), role: .destructive) {
-                                store.deleteBoard(summary)
-                            }
-                        }
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(projectGroups) { group in
+                        projectSection(group)
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 8)
+                .padding(.bottom, 10)
             }
 
             Divider().opacity(0.6)
@@ -262,18 +202,262 @@ struct WorkspaceSidebarView: View {
         }
     }
 
-    private func folderChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    Capsule().fill(selected ? Color.accentColor : Color.primary.opacity(0.07))
-                )
-                .foregroundStyle(selected ? .white : .primary)
+    @ViewBuilder
+    private func projectSection(_ group: BoardProjectGroup) -> some View {
+        let expanded = isProjectExpanded(group)
+        VStack(alignment: .leading, spacing: 2) {
+            // Level 1: Project / Folder header
+            HStack(spacing: 5) {
+                Button {
+                    withAnimation(.snappy(duration: 0.18)) {
+                        if expanded {
+                            collapsedProjectIDs.insert(group.id)
+                        } else {
+                            collapsedProjectIDs.remove(group.id)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12, height: 12)
+
+                        Image(systemName: group.isExternal ? "folder.badge.gearshape" : "folder.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(group.isExternal ? Color.accentColor : Color.secondary)
+
+                        Text(group.name)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+
+                        Spacer(minLength: 4)
+
+                        Text("\(group.boards.count)")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(group.subtitle ?? group.name)
+
+                if let folderPath = group.folderPath {
+                    Button {
+                        store.createNewBoard(
+                            title: L10n.f("画板 %d", store.boards.count + 1),
+                            inFolder: folderPath
+                        )
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.t("在此文件夹新建画板"))
+                }
+            }
+            .contextMenu {
+                if let folderPath = group.folderPath {
+                    Button(L10n.t("在此文件夹新建画板")) {
+                        store.createNewBoard(
+                            title: L10n.f("画板 %d", store.boards.count + 1),
+                            inFolder: folderPath
+                        )
+                    }
+                    if !folderPath.isEmpty {
+                        Button(L10n.t("在 Finder 中显示")) {
+                            let url = store.workspace.rootURL.appendingPathComponent(folderPath, isDirectory: true)
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                    }
+                } else if let firstBoard = group.boards.first {
+                    Button(L10n.t("在 Finder 中显示")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([firstBoard.url.deletingLastPathComponent()])
+                    }
+                }
+            }
+
+            // Level 2: Boards inside project
+            if expanded {
+                ForEach(group.boards) { summary in
+                    boardRow(summary)
+                }
+            }
         }
-        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func boardRow(_ summary: BoardSummary) -> some View {
+        let isActive = store.currentFileURL?.standardizedFileURL == summary.url.standardizedFileURL
+        let pages = summary.pages
+        let hasPages = !pages.isEmpty
+        let boardExpanded = hasPages && isBoardExpanded(summary, isActive: isActive)
+
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Button {
+                    withAnimation(.snappy(duration: 0.16)) {
+                        toggleBoardExpansion(summary, isActive: isActive)
+                    }
+                } label: {
+                    Image(systemName: boardExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 14, height: 20)
+                        .opacity(hasPages ? 0.85 : 0.0)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!hasPages)
+
+                Button {
+                    store.openBoard(at: summary.url)
+                } label: {
+                    HStack(spacing: 7) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isActive ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.06))
+                                .frame(width: 24, height: 24)
+                            Image(systemName: summary.renderStyle == .sketchy ? "scribble" : "square.on.square.dashed")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 3) {
+                                if summary.isPinned {
+                                    Image(systemName: "pin.fill")
+                                        .font(.system(size: 8.5))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                                Text(summary.title)
+                                    .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                            Text(L10n.f("%d页 · %d项", summary.pageCount, summary.elementCount))
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.vertical, 4)
+            .padding(.leading, 8)
+            .padding(.trailing, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isActive ? Color.accentColor.opacity(0.12) : Color.clear)
+            )
+            .help(summary.isExternal ? summary.url.path : summary.title)
+            .contextMenu {
+                if isActive {
+                    Button(L10n.t("新建分页")) {
+                        store.addPage()
+                    }
+                    Divider()
+                }
+                Button(summary.isPinned ? L10n.t("取消置顶") : L10n.t("置顶画板")) {
+                    store.togglePinBoard(summary)
+                }
+                if !summary.isExternal {
+                    Button(L10n.t("创建副本")) {
+                        store.duplicateBoard(summary)
+                    }
+                    Menu(L10n.t("移动到文件夹")) {
+                        Button(L10n.t("根目录（未分组）")) {
+                            store.moveBoard(summary, toFolder: "")
+                        }
+                        ForEach(allFlatFolders) { folder in
+                            Button(folder.relativePath) {
+                                store.moveBoard(summary, toFolder: folder.relativePath)
+                            }
+                        }
+                    }
+                }
+                Button(L10n.t("在 Finder 中显示")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([summary.url])
+                }
+                Divider()
+                if summary.isExternal {
+                    Button(L10n.t("从列表移除")) {
+                        store.removeExternalBoard(summary)
+                    }
+                } else {
+                    Button(L10n.t("删除画板"), role: .destructive) {
+                        store.deleteBoard(summary)
+                    }
+                }
+            }
+
+            // Level 3: Pages inside expanded board
+            if boardExpanded {
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(pages) { page in
+                        let isPageActive = isActive && store.document.activePageID == page.id
+                        Button {
+                            if isActive {
+                                store.selectPage(page.id)
+                            } else {
+                                store.openBoard(at: summary.url, pageID: page.id)
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: isPageActive ? "doc.text.fill" : "doc.text")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(isPageActive ? Color.accentColor : Color.secondary)
+                                Text(page.name)
+                                    .font(.system(size: 11.5, weight: isPageActive ? .semibold : .regular))
+                                    .foregroundStyle(isPageActive ? Color.accentColor : Color.primary)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Spacer(minLength: 4)
+                                if page.elementCount > 0 {
+                                    Text("\(page.elementCount)")
+                                        .font(.system(size: 9.5, design: .monospaced))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                            .padding(.vertical, 3.5)
+                            .padding(.horizontal, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(isPageActive ? Color.accentColor.opacity(0.10) : Color.clear)
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            if isActive {
+                                Button(L10n.t("复制当前页")) {
+                                    store.selectPage(page.id)
+                                    store.duplicateActivePage()
+                                }
+                                if store.document.pages.count > 1 {
+                                    Divider()
+                                    Button(L10n.t("删除此页"), role: .destructive) {
+                                        store.deletePage(page.id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.leading, 26)
+                .padding(.trailing, 4)
+            }
+        }
     }
 
     // MARK: - Tab 2: Architecture & Diagram Shape Library

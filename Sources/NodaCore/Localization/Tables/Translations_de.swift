@@ -729,5 +729,7 @@ enum TranslationsDE {
         "退出展示": "Beenden",
         "退出展示模式 (⌘\\ / Esc)": "Präsentationsmodus beenden (⌘\\ / Esc)",
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Blendet alle Symbolleisten aus und zeigt nur Leinwand und Minimap für Präsentationen und Agent-Zusammenarbeit",
+        "默认工作区": "Standard-Arbeitsbereich",
+        "从列表移除": "Aus Liste entfernen",
     ]
 }

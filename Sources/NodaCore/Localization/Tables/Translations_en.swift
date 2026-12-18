@@ -729,5 +729,7 @@ enum TranslationsEN {
         "退出展示": "Exit",
         "退出展示模式 (⌘\\ / Esc)": "Exit Presentation Mode (⌘\\ / Esc)",
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Hide all toolbars, keeping only the full-bleed canvas and minimap for presenting or collaborating with AI agents",
+        "默认工作区": "Default Workspace",
+        "从列表移除": "Remove from List",
     ]
 }
