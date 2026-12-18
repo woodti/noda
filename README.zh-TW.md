@@ -18,11 +18,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7950F2?style=flat-square" alt="MIT License" /></a>
   <a href="https://linux.do/"><img src="https://img.shields.io/badge/LINUX%20DO-Community-f8c12c?style=flat-square" alt="LINUX DO" /></a>
   <a href="https://t.me/noda_mac"><img src="https://img.shields.io/badge/Telegram-%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram 交流群" /></a>
+  <a href="#community"><img src="https://img.shields.io/badge/WeChat-%E5%BE%AE%E4%BF%A1%E4%BA%A4%E6%B5%81%E7%BE%A4-07C160?style=flat-square&logo=wechat&logoColor=white" alt="微信交流群" /></a>
 </p>
 
 <p>
-  <a href="README.md">English</a> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.md">简体中文</a> ·
+  <a href="README.en.md">English</a> ·
   <b>繁體中文</b> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -149,11 +150,24 @@ brew install --cask woodti/tap/noda
 
 分享於 [LINUX DO](https://linux.do/) 技術社群，靈感與格式相容致謝 [Excalidraw](https://github.com/excalidraw/excalidraw)、[Rough.js](https://github.com/rough-stuff/rough)、[Draw.io](https://github.com/jgraph/drawio)、[tldraw](https://github.com/tldraw/tldraw)、[Mermaid](https://github.com/mermaid-js/mermaid) 與 [Homebrew](https://github.com/Homebrew/brew)。採用 [MIT License](LICENSE) 開源。
 
+<a id="community"></a>
+
 <div align="center">
   <br />
-  <a href="https://t.me/noda_mac">
-    <img src="docs/assets/telegram-qr.png" width="156" height="156" alt="加入諾達畫板 Telegram 交流群" />
-  </a>
-  <br />
-  <sub>掃碼或點擊加入 <a href="https://t.me/noda_mac">Telegram 交流群（t.me/noda_mac）</a></sub>
+  <table>
+    <tr>
+      <td align="center" width="220">
+        <img src="docs/assets/wechat-qr.png" width="160" alt="掃碼加入 Noda 諾達畫板微信交流群" />
+        <br />
+        <sub><b>Noda 諾達畫板微信交流群</b><br />微信掃碼進群交流</sub>
+      </td>
+      <td align="center" width="220">
+        <a href="https://t.me/noda_mac">
+          <img src="docs/assets/telegram-qr.png" width="160" height="160" alt="加入諾達畫板 Telegram 交流群" />
+        </a>
+        <br />
+        <sub><b>Telegram 交流群</b><br /><a href="https://t.me/noda_mac">t.me/noda_mac</a></sub>
+      </td>
+    </tr>
+  </table>
 </div>
