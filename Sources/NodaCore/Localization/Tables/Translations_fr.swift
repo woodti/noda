@@ -729,5 +729,7 @@ enum TranslationsFR {
         "退出展示": "Quitter",
         "退出展示模式 (⌘\\ / Esc)": "Quitter le mode présentation (⌘\\ / Esc)",
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Masque les barres d'outils pour ne garder que le canevas et la minicarte (idéal pour présenter ou collaborer avec un agent)",
+        "默认工作区": "Espace par défaut",
+        "从列表移除": "Retirer de la liste",
     ]
 }
