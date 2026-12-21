@@ -117,10 +117,55 @@ public struct CrossBoardSearchHit: Identifiable, Hashable, Sendable {
     public var elementKind: ElementKind?
 }
 
+private final class SummaryMetadataCache: @unchecked Sendable {
+    struct Entry {
+        var modTime: TimeInterval
+        var fileSize: Int
+        var folderPath: String
+        var isExternal: Bool
+        var summary: BoardSummary
+    }
+
+    private let lock = NSLock()
+    private var entries: [String: Entry] = [:]
+
+    func get(path: String, modTime: TimeInterval, fileSize: Int, folderPath: String, isExternal: Bool) -> BoardSummary? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let e = entries[path],
+              e.modTime == modTime,
+              e.fileSize == fileSize,
+              e.folderPath == folderPath,
+              e.isExternal == isExternal else {
+            return nil
+        }
+        return e.summary
+    }
+
+    func set(path: String, entry: Entry) {
+        lock.lock()
+        entries[path] = entry
+        lock.unlock()
+    }
+
+    func remove(path: String) {
+        lock.lock()
+        entries.removeValue(forKey: path)
+        lock.unlock()
+    }
+
+    func removeAll() {
+        lock.lock()
+        entries.removeAll()
+        lock.unlock()
+    }
+}
+
 /// Manages the local-first `~/Documents/Noda` workspace with nested folders, thumbnails, and full-text search.
 public final class WorkspaceManager: Sendable {
     public let rootURL: URL
     public let thumbnailCacheURL: URL
+    private let summaryCache = SummaryMetadataCache()
     private static let reservedFolders: Set<String> = ["Skills", ".thumbnails"]
 
     public init(rootURL: URL? = nil, thumbnailCacheURL: URL? = nil) {
@@ -230,12 +275,13 @@ public final class WorkspaceManager: Sendable {
 
     public func save(_ document: BoardDocument, to url: URL? = nil, inFolder folderPath: String = "") throws -> URL {
         try ensureWorkspaceDirectory()
-        let targetURL = url ?? defaultURL(for: document, inFolder: folderPath)
+        let targetURL = (url ?? defaultURL(for: document, inFolder: folderPath)).standardizedFileURL
         let parentDir = targetURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
         let data = try document.encodeJSON()
         try data.write(to: targetURL, options: .atomic)
         invalidateThumbnail(for: targetURL)
+        cacheSummary(for: document, at: targetURL, fileSize: data.count)
         return targetURL
     }
 
@@ -249,8 +295,55 @@ public final class WorkspaceManager: Sendable {
     }
 
     public func deleteBoard(at url: URL) throws {
-        try FileManager.default.removeItem(at: url)
-        invalidateThumbnail(for: url)
+        let stdURL = url.standardizedFileURL
+        try FileManager.default.removeItem(at: stdURL)
+        summaryCache.remove(path: stdURL.path)
+        invalidateThumbnail(for: stdURL)
+    }
+
+    /// Builds a `BoardSummary` purely from an in-memory `BoardDocument` (zero disk I/O).
+    public func makeSummary(for document: BoardDocument, at url: URL) -> BoardSummary {
+        let stdURL = url.standardizedFileURL
+        let external = !isInsideWorkspace(stdURL)
+        let folder = external
+            ? stdURL.deletingLastPathComponent().lastPathComponent
+            : relativeFolderPath(forFile: stdURL)
+        let totalCount = document.pages.reduce(0) { $0 + $1.elements.count }
+        let pinned: Bool
+        if case .bool(let b) = document.metadata["pinned"] { pinned = b } else { pinned = false }
+        let pageSummaries = document.pages.map { PageSummary(id: $0.id, name: $0.name, elementCount: $0.elements.count) }
+        return BoardSummary(
+            id: document.id,
+            title: document.title,
+            url: stdURL,
+            folderPath: folder,
+            updatedAt: document.updatedAt,
+            elementCount: totalCount,
+            pageCount: document.pages.count,
+            pages: pageSummaries,
+            renderStyle: document.renderStyle,
+            themePreset: document.themePreset,
+            isPinned: pinned,
+            isExternal: external
+        )
+    }
+
+    private func cacheSummary(for document: BoardDocument, at url: URL, fileSize: Int) {
+        let stdURL = url.standardizedFileURL
+        let vals = try? stdURL.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let mtime = vals?.contentModificationDate?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
+        let size = vals?.fileSize ?? fileSize
+        let summary = makeSummary(for: document, at: stdURL)
+        summaryCache.set(
+            path: stdURL.path,
+            entry: .init(
+                modTime: mtime,
+                fileSize: size,
+                folderPath: summary.folderPath,
+                isExternal: summary.isExternal,
+                summary: summary
+            )
+        )
     }
 
     @discardableResult
@@ -288,36 +381,41 @@ public final class WorkspaceManager: Sendable {
         return String(dirPath.dropFirst(rootPath.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    /// Reads lightweight board & page metadata for any `.noda` file (inside or outside the workspace).
+    /// Reads lightweight board & page metadata for any `.noda` file (stat-cached to avoid redundant JSON decoding).
     public func boardSummary(for url: URL) -> BoardSummary? {
         let stdURL = url.standardizedFileURL
-        guard stdURL.pathExtension.lowercased() == BoardDocument.fileExtension,
-              let data = try? Data(contentsOf: stdURL),
-              let doc = try? BoardDocument.decodeJSON(from: data) else {
+        guard stdURL.pathExtension.lowercased() == BoardDocument.fileExtension else {
             return nil
         }
         let external = !isInsideWorkspace(stdURL)
         let folder = external
             ? stdURL.deletingLastPathComponent().lastPathComponent
             : relativeFolderPath(forFile: stdURL)
-        let totalCount = doc.pages.reduce(0) { $0 + $1.elements.count }
-        let pinned: Bool
-        if case .bool(let b) = doc.metadata["pinned"] { pinned = b } else { pinned = false }
-        let pageSummaries = doc.pages.map { PageSummary(id: $0.id, name: $0.name, elementCount: $0.elements.count) }
-        return BoardSummary(
-            id: doc.id,
-            title: doc.title,
-            url: stdURL,
-            folderPath: folder,
-            updatedAt: doc.updatedAt,
-            elementCount: totalCount,
-            pageCount: doc.pages.count,
-            pages: pageSummaries,
-            renderStyle: doc.renderStyle,
-            themePreset: doc.themePreset,
-            isPinned: pinned,
-            isExternal: external
-        )
+        let vals = try? stdURL.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let mtime = vals?.contentModificationDate?.timeIntervalSince1970
+        let size = vals?.fileSize
+        if let mtime, let size,
+           let cached = summaryCache.get(path: stdURL.path, modTime: mtime, fileSize: size, folderPath: folder, isExternal: external) {
+            return cached
+        }
+        guard let data = try? Data(contentsOf: stdURL),
+              let doc = try? BoardDocument.decodeJSON(from: data) else {
+            return nil
+        }
+        let summary = makeSummary(for: doc, at: stdURL)
+        if let mtime {
+            summaryCache.set(
+                path: stdURL.path,
+                entry: .init(
+                    modTime: mtime,
+                    fileSize: size ?? data.count,
+                    folderPath: folder,
+                    isExternal: external,
+                    summary: summary
+                )
+            )
+        }
+        return summary
     }
 
     // MARK: - Cached Native Board Thumbnails for Gallery View
@@ -420,40 +518,43 @@ public final class WorkspaceManager: Sendable {
     private func collectBoards(in dir: URL, relativePrefix: String, into result: inout [BoardSummary]) {
         guard let urls = try? FileManager.default.contentsOfDirectory(
             at: dir,
-            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
+            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey],
             options: [.skipsHiddenFiles]
         ) else { return }
 
         for url in urls {
-            let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey])
+            let isDir = vals?.isDirectory ?? false
             if isDir {
                 let name = url.lastPathComponent
                 if relativePrefix.isEmpty && Self.reservedFolders.contains(name) { continue }
                 let nextPrefix = relativePrefix.isEmpty ? name : "\(relativePrefix)/\(name)"
                 collectBoards(in: url, relativePrefix: nextPrefix, into: &result)
             } else if url.pathExtension.lowercased() == BoardDocument.fileExtension {
-                if let data = try? Data(contentsOf: url),
+                let stdURL = url.standardizedFileURL
+                let mtime = vals?.contentModificationDate?.timeIntervalSince1970
+                let size = vals?.fileSize
+                if let mtime, let size,
+                   let cached = summaryCache.get(path: stdURL.path, modTime: mtime, fileSize: size, folderPath: relativePrefix, isExternal: false) {
+                    result.append(cached)
+                    continue
+                }
+                if let data = try? Data(contentsOf: stdURL),
                    let doc = try? BoardDocument.decodeJSON(from: data) {
-                    let totalCount = doc.pages.reduce(0) { $0 + $1.elements.count }
-                    let pinned: Bool
-                    if case .bool(let b) = doc.metadata["pinned"] { pinned = b } else { pinned = false }
-                    let pageSummaries = doc.pages.map { PageSummary(id: $0.id, name: $0.name, elementCount: $0.elements.count) }
-                    result.append(
-                        BoardSummary(
-                            id: doc.id,
-                            title: doc.title,
-                            url: url,
-                            folderPath: relativePrefix,
-                            updatedAt: doc.updatedAt,
-                            elementCount: totalCount,
-                            pageCount: doc.pages.count,
-                            pages: pageSummaries,
-                            renderStyle: doc.renderStyle,
-                            themePreset: doc.themePreset,
-                            isPinned: pinned,
-                            isExternal: false
+                    let summary = makeSummary(for: doc, at: stdURL)
+                    if let mtime {
+                        summaryCache.set(
+                            path: stdURL.path,
+                            entry: .init(
+                                modTime: mtime,
+                                fileSize: size ?? data.count,
+                                folderPath: relativePrefix,
+                                isExternal: false,
+                                summary: summary
+                            )
                         )
-                    )
+                    }
+                    result.append(summary)
                 }
             }
         }

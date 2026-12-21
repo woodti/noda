@@ -13,11 +13,11 @@ struct WorkspaceSidebarView: View {
     @State private var manuallyCollapsedBoardPaths: Set<String> = []
 
     private var allFlatFolders: [BoardFolder] {
-        store.workspace.flatFolders()
+        store.cachedFlatFolders
     }
 
     private var projectGroups: [BoardProjectGroup] {
-        store.sidebarProjectGroups(filter: filterText)
+        isSearching ? store.sidebarProjectGroups(filter: filterText) : store.cachedSidebarProjects
     }
 
     private var isSearching: Bool {
@@ -405,7 +405,7 @@ struct WorkspaceSidebarView: View {
             if boardExpanded {
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(pages) { page in
-                        let isPageActive = isActive && store.document.activePageID == page.id
+                        let isPageActive = isActive && store.activePageID == page.id
                         Button {
                             if isActive {
                                 store.selectPage(page.id)
@@ -444,7 +444,7 @@ struct WorkspaceSidebarView: View {
                                     store.selectPage(page.id)
                                     store.duplicateActivePage()
                                 }
-                                if store.document.pages.count > 1 {
+                                if pages.count > 1 {
                                     Divider()
                                     Button(L10n.t("删除此页"), role: .destructive) {
                                         store.deletePage(page.id)

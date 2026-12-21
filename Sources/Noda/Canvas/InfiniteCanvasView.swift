@@ -25,7 +25,9 @@ struct InfiniteCanvasView: NSViewRepresentable {
             store.pendingInlineEditID = nil
             nsView.triggerInlineEdit(for: pending)
         }
-        nsView.syncInlineEditorTypography()
+        if nsView.isInlineEditing {
+            nsView.syncInlineEditorTypography()
+        }
         nsView.needsDisplay = true
     }
 }
@@ -65,6 +67,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
+    var isInlineEditing: Bool { editingElementID != nil }
 
     init(store: BoardStore) {
         self.store = store
@@ -203,7 +206,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         lastRightClickWorld = world
 
         let tol = 8.0 / max(store.document.viewport.zoom, 0.25)
-        let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, tolerance: tol)
+        let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, spatialIndex: store.spatialIndex, tolerance: tol)
         if let hit, !store.selectedIDs.contains(hit.id) {
             store.selectElementExpandingGroup(hit.id, additive: false)
             needsDisplay = true
@@ -473,7 +476,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             }
         }
 
-        let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, tolerance: tol)
+        let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, spatialIndex: store.spatialIndex, tolerance: tol)
         let newHovered = foundPort?.0 ?? hit?.id
         let portChanged = hoveredPort?.elementID != foundPort?.0 || hoveredPort?.side != foundPort?.1
         if newHovered != hoveredElementID || portChanged {
@@ -521,7 +524,8 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
 
         if store.activeTool == .select {
             // 0. Check direct click on Mind Map '+' quick-add or '+N' expand badge!
-            let hiddenMM = MindMapLayoutEngine.hiddenNodeIDs(in: store.document.elements)
+            let hasCollapsedMM = store.document.elements.contains { $0.kind == .mindMapNode && $0.isMindMapCollapsed }
+            let hiddenMM = hasCollapsedMM ? MindMapLayoutEngine.hiddenNodeIDs(in: store.document.elements) : []
             for el in store.document.elements where el.kind == .mindMapNode && !hiddenMM.contains(el.id) {
                 let pt = CanvasGeometryEngine.mindMapQuickAddPosition(for: el, in: store.document.elements)
                 if world.distance(to: pt) <= 13.0 / max(zoom, 0.5) {
@@ -581,7 +585,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             // 3. Double-click: borderless inline text editing (including exact Table cell!)
             if event.clickCount == 2 {
                 let tol = 8.0 / max(zoom, 0.25)
-                if let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, tolerance: tol), hit.kind != .image {
+                if let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, spatialIndex: store.spatialIndex, tolerance: tol), hit.kind != .image {
                     store.selectedIDs = [hit.id]
                     if hit.kind == .table, let cell = CanvasGeometryEngine.tableCellAt(point: world, in: hit) {
                         selectedTableCell = (hit.id, cell.row, cell.col)
@@ -654,7 +658,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
 
             // 7. Element hit test (expands groups automatically + tracks active table cell)
             let tol = 8.0 / max(zoom, 0.25)
-            if let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, tolerance: tol) {
+            if let hit = CanvasGeometryEngine.hitTest(point: world, in: store.document, spatialIndex: store.spatialIndex, tolerance: tol) {
                 if hit.kind == .table, let cell = CanvasGeometryEngine.tableCellAt(point: world, in: hit) {
                     selectedTableCell = (hit.id, cell.row, cell.col)
                 } else {
@@ -847,7 +851,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 }
             }
             mode = .moving(lastWorld: Point2D(x: lastWorld.x + dx, y: lastWorld.y + dy), didPushUndo: true, clonedOnOption: alreadyCloned)
-            store.bumpRevision()
+            store.bumpCanvasInteractive()
             needsDisplay = true
 
         case .resizingSingle(let elementID, let handle, let initialFrame, let initialFontSize, let startWorld):
@@ -858,7 +862,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 let scale = max(0.4, updated.height / max(initialFrame.height, 18))
                 let newFont = max(10, min(72, (initialFontSize * scale).rounded()))
                 liveDimensionBadge = "\(Int(newFont)) pt"
-                store.updateElement(id: elementID, recordUndo: false) { el in
+                store.updateElement(id: elementID, recordUndo: false, rebuildSpatialIndex: false) { el in
                     el.frame = updated
                     el.fontSize = newFont
                 }
@@ -868,7 +872,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                     updated.height = updated.width / aspect
                 }
                 liveDimensionBadge = "\(Int(updated.width.rounded())) × \(Int(updated.height.rounded()))"
-                store.updateElement(id: elementID, recordUndo: false) { el in
+                store.updateElement(id: elementID, recordUndo: false, rebuildSpatialIndex: false) { el in
                     el.frame = updated
                 }
             }
@@ -887,7 +891,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                     width: max(orig.width * sx, 20),
                     height: max(orig.height * sy, 20)
                 )
-                store.updateElement(id: id, recordUndo: false) { $0.frame = scaled }
+                store.updateElement(id: id, recordUndo: false, rebuildSpatialIndex: false) { $0.frame = scaled }
             }
             needsDisplay = true
 
@@ -900,7 +904,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             }
             let deg = Int(((rot * 180.0 / .pi).truncatingRemainder(dividingBy: 360.0)).rounded())
             liveDimensionBadge = "\(deg)°"
-            store.updateElement(id: elementID, recordUndo: false) { $0.rotation = rot }
+            store.updateElement(id: elementID, recordUndo: false, rebuildSpatialIndex: false) { $0.rotation = rot }
             needsDisplay = true
 
         case .resizingTableColumn(let elementID, let dividerIndex, let initialWeights, let startWorldX):
@@ -913,7 +917,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             let newLeft = max(minFrac, min(combined - minFrac, initialWeights[dividerIndex - 1] + deltaFrac))
             updated[dividerIndex - 1] = newLeft
             updated[dividerIndex] = combined - newLeft
-            store.updateElement(id: elementID, recordUndo: false) { el in
+            store.updateElement(id: elementID, recordUndo: false, rebuildSpatialIndex: false) { el in
                 el.tableData?.columnWeights = updated
             }
             needsDisplay = true
@@ -928,7 +932,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 store.document.element(withID: b.elementID)?.anchorPoint(for: b.anchor, toward: pt)
             } ?? pt
 
-            store.updateElement(id: elementID, recordUndo: false) { conn in
+            store.updateElement(id: elementID, recordUndo: false, rebuildSpatialIndex: false) { conn in
                 if conn.points.count < 2 { conn.points = [pt, pt] }
                 if end == .start {
                     conn.startBinding = binding
@@ -943,7 +947,8 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         case .marquee(let startWorld, _):
             let rect = Rect2D(from: startWorld, to: world)
             mode = .marquee(startWorld: startWorld, currentWorld: world)
-            let hiddenMM = MindMapLayoutEngine.hiddenNodeIDs(in: store.document.elements)
+            let hasCollapsedMM = store.document.elements.contains { $0.kind == .mindMapNode && $0.isMindMapCollapsed }
+            let hiddenMM = hasCollapsedMM ? MindMapLayoutEngine.hiddenNodeIDs(in: store.document.elements) : []
             store.selectedIDs = Set(
                 store.document.elements
                     .filter { !hiddenMM.contains($0.id) && $0.boundingBox.intersects(rect) }
@@ -1029,15 +1034,15 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
 
             if shouldCommit {
                 store.addElement(draft, recordUndo: true, select: true)
-                store.saveCurrentBoard(silent: true)
+                store.scheduleAutoSave()
                 if draft.kind != .freehand {
                     store.activeTool = .select
                 }
             }
         case .moving(_, let didPushUndo, _) where didPushUndo:
-            store.saveCurrentBoard(silent: true)
+            store.commitInteractiveDrag()
         case .resizingSingle, .resizingGroup, .rotating, .resizingTableColumn, .draggingConnectorEnd:
-            store.saveCurrentBoard(silent: true)
+            store.commitInteractiveDrag()
         default:
             break
         }
@@ -1166,7 +1171,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 el.translate(dx: dx, dy: dy)
             }
         }
-        store.saveCurrentBoard(silent: true)
+        store.scheduleAutoSave()
         needsDisplay = true
     }
 

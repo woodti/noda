@@ -1,3 +1,5 @@
+import AppKit
+import CoreGraphics
 import Foundation
 import Testing
 @testable import NodaCore
@@ -1224,5 +1226,209 @@ struct NodaCoreTests {
         store.removeExternalBoard(extSummary)
         #expect(store.externalBoards.isEmpty)
         #expect(FileManager.default.fileExists(atPath: extURL.path))
+    }
+
+    @Test("CanvasRenderCache caches local-origin paths across drags, decodes images once, and accelerates 150-element frames")
+    func renderCacheCorrectnessAndFrameSpeed() throws {
+        CanvasRenderCache.shared.clearAll()
+
+        // 1. Local-origin stroke & hachure paths must hit cache even when element translates (dragging!)
+        var box = CanvasElement(
+            kind: .roundedRectangle,
+            frame: Rect2D(x: 40, y: 80, width: 180, height: 84),
+            text: "API Gateway",
+            strokeColor: .blue,
+            fillColor: .fillBlue,
+            fillStyle: .hachure,
+            roughness: 1.0,
+            seed: 4242
+        )
+        let pathBeforeMove = CanvasRenderCache.shared.localShapeStrokePath(for: box, documentStyle: .sketchy)
+        box.translate(dx: 315, dy: -120)
+        let pathAfterMove = CanvasRenderCache.shared.localShapeStrokePath(for: box, documentStyle: .sketchy)
+        #expect(pathBeforeMove === pathAfterMove)
+
+        let hachure1 = CanvasRenderCache.shared.localHachureFillPath(width: 180, height: 84, crossHatch: false, roughness: 1.0, seed: 4242)
+        let hachure2 = CanvasRenderCache.shared.localHachureFillPath(width: 180, height: 84, crossHatch: false, roughness: 1.0, seed: 4242)
+        #expect(hachure1 === hachure2)
+
+        // 2. Font & decoded CGImage cache hits
+        let font1 = CanvasRenderCache.shared.font(size: 16, family: .auto, style: .sketchy, bold: false)
+        let font2 = CanvasRenderCache.shared.font(size: 16, family: .auto, style: .sketchy, bold: false)
+        #expect(font1 === font2)
+
+        var imgDoc = BoardDocument(title: "Image Cache Test", background: .dots)
+        let tinyPNG = try #require(CanvasRenderer.renderPNGData(for: BoardDocument.sampleWelcomeBoard(), scale: 1.0))
+        let assetID = imgDoc.registerAsset(data: tinyPNG, mimeType: "image/png", pixelWidth: 64, pixelHeight: 64)
+        let imgEl = CanvasElement(
+            kind: .image,
+            frame: Rect2D(x: 100, y: 100, width: 160, height: 120),
+            strokeColor: .slate,
+            fillColor: .clear,
+            assetID: assetID
+        )
+        imgDoc.elements = [imgEl]
+        let decoded1 = try #require(CanvasRenderCache.shared.decodedCGImage(for: imgEl, in: imgDoc))
+        let decoded2 = try #require(CanvasRenderCache.shared.decodedCGImage(for: imgEl, in: imgDoc))
+        #expect(decoded1 === decoded2)
+        let renderedWithImg = CanvasRenderer.renderPNGData(for: imgDoc, scale: 1.0)
+        #expect(renderedWithImg != nil && renderedWithImg!.count > 500)
+
+        // 3. Render 150-element sketchy architecture board with dots background cleanly (cold vs warm)
+        var elements: [CanvasElement] = []
+        var prevID: UUID?
+        for i in 0..<100 {
+            let col = i % 10
+            let row = i / 10
+            let node = CanvasElement(
+                kind: i % 3 == 0 ? .roundedRectangle : (i % 3 == 1 ? .diamond : .database),
+                frame: Rect2D(x: Double(col) * 210, y: Double(row) * 120, width: 160, height: 72),
+                text: "Service \(i)",
+                strokeColor: .blue,
+                fillColor: .fillBlue,
+                fillStyle: .hachure,
+                roughness: 1.0,
+                seed: UInt64(i + 100),
+                zIndex: i + 1,
+                iconName: "cpu"
+            )
+            elements.append(node)
+            if let prev = prevID, i % 2 == 1 {
+                let arrow = CanvasElement(
+                    kind: .arrow,
+                    frame: Rect2D(x: 0, y: 0, width: 10, height: 10),
+                    points: [.zero, Point2D(x: 50, y: 50)],
+                    strokeColor: .slate,
+                    roughness: 1.0,
+                    seed: UInt64(i + 1000),
+                    zIndex: 200 + i,
+                    startBinding: ElementBinding(elementID: prev, anchor: .right),
+                    endBinding: ElementBinding(elementID: node.id, anchor: .left),
+                    routing: .curved
+                )
+                elements.append(arrow)
+            }
+            prevID = node.id
+        }
+        let bigDoc = BoardDocument(title: "150 Elements", renderStyle: .sketchy, background: .dots, elements: elements)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let bmp = try #require(CGContext(
+            data: nil,
+            width: 1440,
+            height: 900,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let viewSize = CGSize(width: 1440, height: 900)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: bmp, flipped: true)
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        CanvasRenderer.draw(document: bigDoc, in: bmp, viewSize: viewSize, overlay: CanvasRenderOverlay()) // warm cache
+        let t0 = CFAbsoluteTimeGetCurrent()
+        for _ in 0..<5 {
+            CanvasRenderer.draw(document: bigDoc, in: bmp, viewSize: viewSize, overlay: CanvasRenderOverlay())
+        }
+        let avgFrameMs = ((CFAbsoluteTimeGetCurrent() - t0) / 5.0) * 1000.0
+        #expect(avgFrameMs < 80.0) // generous debug-build ceiling (typically < 8ms in release)
+    }
+
+    @Test("WorkspaceManager stat-validated summary cache stays consistent across edits and deletions")
+    func workspaceSummaryStatCacheConsistency() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-statcache-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let ws = WorkspaceManager(rootURL: tmpDir)
+
+        var urls: [URL] = []
+        for i in 0..<15 {
+            let doc = BoardDocument(title: "Board \(i)", elements: [
+                CanvasElement(kind: .rectangle, frame: Rect2D(x: 0, y: 0, width: 100, height: 50), text: "N\(i)")
+            ])
+            urls.append(try ws.save(doc))
+        }
+
+        let coldList = ws.listBoards()
+        #expect(coldList.count == 15)
+
+        // Warm cached scan returns identical set
+        let warmList = ws.listBoards()
+        #expect(warmList.count == 15)
+        #expect(Set(warmList.map(\.title)) == Set(coldList.map(\.title)))
+
+        // External file rewrite must invalidate stat cache via (mtime, fileSize)
+        var edited = try ws.load(from: urls[0])
+        edited.title = "Updated Architecture v2"
+        edited.elements.append(CanvasElement(kind: .ellipse, frame: Rect2D(x: 200, y: 0, width: 120, height: 60), text: "Cache"))
+        let editedData = try edited.encodeJSON()
+        try editedData.write(to: urls[0], options: .atomic)
+
+        let afterEdit = ws.listBoards()
+        let updatedSummary = try #require(afterEdit.first { $0.url.standardizedFileURL == urls[0].standardizedFileURL })
+        #expect(updatedSummary.title == "Updated Architecture v2")
+        #expect(updatedSummary.elementCount == 2)
+
+        // Deleting a board invalidates its cached entry cleanly
+        try ws.deleteBoard(at: urls[1])
+        let afterDelete = ws.listBoards()
+        #expect(afterDelete.count == 14)
+        #expect(!afterDelete.contains { $0.url.standardizedFileURL == urls[1].standardizedFileURL })
+    }
+
+    @Test("BoardStore interactive fast path, cached sidebar/folders, and spatial-index hitTest")
+    @MainActor
+    func boardStorePerfCachesAndSpatialHitTest() async throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-storeperf-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let ws = WorkspaceManager(rootURL: tmpDir)
+        let store = BoardStore(workspace: ws, loadInitialWorkspace: false)
+
+        store.createFolder(name: "Infra")
+        store.createNewBoard(title: "Cluster", inFolder: "Infra")
+        #expect(store.cachedFlatFolders.map(\.relativePath).contains("Infra"))
+        #expect(store.cachedSidebarProjects.contains { $0.id == "Infra" && $0.boards.count == 1 })
+
+        // Populate 80 elements and verify spatial-index accelerated hitTest matches exact element
+        var elems: [CanvasElement] = []
+        for i in 0..<80 {
+            elems.append(CanvasElement(
+                kind: .rectangle,
+                frame: Rect2D(x: Double(i % 10) * 180, y: Double(i / 10) * 120, width: 120, height: 60),
+                text: "Node \(i)",
+                zIndex: i + 1
+            ))
+        }
+        store.addElements(elems, replaceExisting: true)
+        let target = elems[47]
+        let hit = CanvasGeometryEngine.hitTest(
+            point: target.frame.center,
+            in: store.document,
+            spatialIndex: store.spatialIndex,
+            tolerance: 6.0
+        )
+        #expect(hit?.id == target.id)
+
+        // Interactive drag path defers spatial rebuild until commitInteractiveDrag and persists via debounced auto-save
+        store.updateElement(id: target.id, recordUndo: false, rebuildSpatialIndex: false) { el in
+            el.translate(dx: 500, dy: 400)
+        }
+        #expect(store.hasUnsavedChanges == true)
+        store.commitInteractiveDrag()
+
+        let movedCenter = try #require(store.document.element(withID: target.id)).frame.center
+        let hitAfterCommit = CanvasGeometryEngine.hitTest(
+            point: movedCenter,
+            in: store.document,
+            spatialIndex: store.spatialIndex,
+            tolerance: 6.0
+        )
+        #expect(hitAfterCommit?.id == target.id)
+
+        // Wait briefly for debounced background auto-save to flush cleanly
+        try await Task.sleep(for: .milliseconds(550))
+        #expect(store.hasUnsavedChanges == false)
+        let savedURL = try #require(store.currentFileURL)
+        let reloaded = try ws.load(from: savedURL)
+        #expect(reloaded.element(withID: target.id)?.frame.center == movedCenter)
     }
 }

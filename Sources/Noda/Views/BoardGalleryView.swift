@@ -24,7 +24,7 @@ struct BoardGalleryView: View {
     @Namespace private var galleryGlassNS
 
     private var allFlatFolders: [BoardFolder] {
-        store.workspace.flatFolders()
+        store.cachedFlatFolders
     }
 
     private var contentMatchesByBoard: [URL: SearchHit] {
@@ -580,12 +580,20 @@ private struct GalleryBoardCard: View {
             }
         }
         .task(id: summary.updatedAt) {
+            let cacheKey = "\(summary.url.standardizedFileURL.path):\(Int(summary.updatedAt.timeIntervalSince1970 * 1000))"
+            if let cached = CanvasRenderCache.shared.cachedThumbnail(forKey: cacheKey) {
+                thumbnail = cached
+                return
+            }
             let ws = store.workspace
             let s = summary
-            let data = await Task.detached(priority: .utility) {
-                ws.thumbnailPNGData(for: s)
+            let decoded: (NSImage, Int)? = await Task.detached(priority: .utility) {
+                guard let data = ws.thumbnailPNGData(for: s),
+                      let img = NSImage(data: data) else { return nil }
+                return (img, data.count)
             }.value
-            if let data, let img = NSImage(data: data) {
+            if let (img, bytes) = decoded {
+                CanvasRenderCache.shared.storeThumbnail(img, forKey: cacheKey, byteCost: max(bytes * 4, 64 * 1024))
                 thumbnail = img
             }
         }

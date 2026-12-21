@@ -186,12 +186,19 @@ public final class BoardStore {
     public var boards: [BoardSummary] = []
     public var externalBoards: [BoardSummary] = []
     public var folders: [BoardFolder] = []
+    /// Cached flattened folder list (derived in memory from `folders`, zero disk I/O in SwiftUI body).
+    public private(set) var cachedFlatFolders: [BoardFolder] = []
+    /// Cached unfiltered 3-level sidebar tree so 120Hz canvas pan/zoom/drag never re-evaluates sidebar views.
+    public private(set) var cachedSidebarProjects: [BoardProjectGroup] = []
+    /// Mirrored active page ID so sidebar highlight does not depend on observing `document`.
+    public private(set) var activePageID: UUID = UUID()
     /// `nil` = 全部画板; `""` = 根目录未分组; `"A/B"` = 指定文件夹路径
     public var selectedFolderFilter: String? = nil
     public var showPinnedOnly: Bool = false
 
     private var trackedExternalURLs: [URL] = []
     private let shouldPersistExternalBoards: Bool
+    private var autoSaveTask: Task<Void, Never>?
     public private(set) var hasUnsavedChanges: Bool = false
 
     // Internal clipboard for copy/paste elements
@@ -230,6 +237,7 @@ public final class BoardStore {
         self.skillLibrary = skillLibrary
         self.shouldPersistExternalBoards = loadInitialWorkspace
         self.document = BoardDocument.sampleWelcomeBoard()
+        self.activePageID = self.document.activePageID
         loadPersistedAISettings()
         loadPersistedHistory()
         if loadInitialWorkspace {
@@ -240,12 +248,17 @@ public final class BoardStore {
             refreshBoards()
             if let latest = boards.first, let loaded = try? workspace.load(from: latest.url) {
                 self.document = loaded
+                self.activePageID = loaded.activePageID
                 self.currentFileURL = latest.url
                 self.hasUnsavedChanges = false
+                self.spatialIndex.rebuild(from: loaded.elements)
+                self.rebuildSidebarProjectsCache()
             } else {
                 saveCurrentBoard(silent: true)
             }
             rebuildSearchIndexAsync()
+        } else {
+            self.spatialIndex.rebuild(from: self.document.elements)
         }
     }
 
@@ -273,8 +286,10 @@ public final class BoardStore {
     public func selectPage(_ pageID: UUID) {
         guard document.pages.contains(where: { $0.id == pageID }) else { return }
         document.activePageID = pageID
+        activePageID = pageID
         selectedIDs.removeAll()
         editingElementID = nil
+        spatialIndex.rebuild(from: document.elements)
         recomputeSearchMatches()
         canvasRevision &+= 1
     }
@@ -285,8 +300,10 @@ public final class BoardStore {
         let page = BoardPage(name: pageName, viewport: ViewportState(offset: Point2D(x: 90, y: 40), zoom: 1.0))
         document.pages.append(page)
         document.activePageID = page.id
+        activePageID = page.id
         selectedIDs.removeAll()
         bumpRevision()
+        rebuildSidebarProjectsCache()
         saveCurrentBoard(silent: true)
         statusMessage = L10n.f("已新建分页「%@」", pageName)
     }
@@ -296,6 +313,7 @@ public final class BoardStore {
         guard !trimmed.isEmpty, let idx = document.pages.firstIndex(where: { $0.id == pageID }) else { return }
         document.pages[idx].name = trimmed
         bumpRevision()
+        rebuildSidebarProjectsCache()
         saveCurrentBoard(silent: true)
     }
 
@@ -309,7 +327,9 @@ public final class BoardStore {
         )
         document.pages.append(copy)
         document.activePageID = copy.id
+        activePageID = copy.id
         bumpRevision()
+        rebuildSidebarProjectsCache()
         saveCurrentBoard(silent: true)
     }
 
@@ -319,9 +339,11 @@ public final class BoardStore {
         document.pages.remove(at: idx)
         if document.activePageID == pageID {
             document.activePageID = document.pages[max(0, idx - 1)].id
+            activePageID = document.activePageID
         }
         selectedIDs.removeAll()
         bumpRevision()
+        rebuildSidebarProjectsCache()
         saveCurrentBoard(silent: true)
     }
 
@@ -333,16 +355,22 @@ public final class BoardStore {
 
     public func undo() {
         guard let name = history.undo(current: &document) else { return }
+        activePageID = document.activePageID
         selectedIDs = selectedIDs.filter { id in document.elements.contains { $0.id == id } }
         recomputeSearchMatches()
         bumpRevision()
+        rebuildSidebarProjectsCache()
+        scheduleAutoSave()
         statusMessage = L10n.f("已撤销：%@", name)
     }
 
     public func redo() {
         guard let name = history.redo(current: &document) else { return }
+        activePageID = document.activePageID
         recomputeSearchMatches()
         bumpRevision()
+        rebuildSidebarProjectsCache()
+        scheduleAutoSave()
         statusMessage = L10n.f("已重做：%@", name)
     }
 
@@ -351,6 +379,79 @@ public final class BoardStore {
         hasUnsavedChanges = true
         spatialIndex.rebuild(from: document.elements)
         canvasRevision &+= 1
+    }
+
+    /// Lightweight per-frame revision bump during 120Hz interactive drags/resizes/rotations.
+    /// Defers `SpatialGridIndex` rebuild and disk persistence until `commitInteractiveDrag()`.
+    public func bumpCanvasInteractive() {
+        document.updatedAt = Date()
+        hasUnsavedChanges = true
+        canvasRevision &+= 1
+    }
+
+    /// Commits a completed interactive gesture: rebuilds the spatial index once and schedules a debounced background save.
+    public func commitInteractiveDrag() {
+        spatialIndex.rebuild(from: document.elements)
+        if !searchQuery.isEmpty {
+            recomputeSearchMatches()
+        }
+        scheduleAutoSave()
+    }
+
+    /// Updates the board title from UI text fields without rebuilding the spatial index or forcing canvas redraws.
+    public func renameCurrentBoardTitle(_ newTitle: String) {
+        guard document.title != newTitle else { return }
+        document.title = newTitle
+        document.updatedAt = Date()
+        hasUnsavedChanges = true
+        rebuildSidebarProjectsCache()
+        scheduleAutoSave(delayMilliseconds: 450)
+    }
+
+    /// Schedules a debounced off-main-thread atomic save so high-frequency edits never stall 120Hz interaction.
+    /// Explicit `saveCurrentBoard()`, board switching, and app termination always flush synchronously.
+    public func scheduleAutoSave(delayMilliseconds: Int = 350) {
+        hasUnsavedChanges = true
+        let expectedRevision = canvasRevision
+        let docSnapshot = document
+        let targetURL = currentFileURL
+        let ws = workspace
+
+        autoSaveTask?.cancel()
+        autoSaveTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(delayMilliseconds))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+
+            let savedURL: URL
+            do {
+                savedURL = try await Task.detached(priority: .utility) {
+                    try ws.save(docSnapshot, to: targetURL)
+                }.value
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self else { return }
+
+            if self.currentFileURL == nil || self.currentFileURL?.standardizedFileURL == targetURL?.standardizedFileURL {
+                self.currentFileURL = savedURL.standardizedFileURL
+            }
+            if self.canvasRevision == expectedRevision {
+                self.hasUnsavedChanges = false
+            }
+            if !self.workspace.isInsideWorkspace(savedURL) {
+                self.trackExternalBoard(at: savedURL)
+            }
+            self.upsertBoardSummaryInMemory(for: docSnapshot, at: savedURL)
+            let folderRel = self.workspace.relativeFolderPath(forFile: savedURL)
+            self.searchIndex.upsert(document: docSnapshot, url: savedURL, folderPath: folderRel)
+            Task.detached(priority: .utility) {
+                SpotlightIndexer.indexBoard(document: docSnapshot, url: savedURL, folderPath: folderRel)
+            }
+        }
     }
 
     @discardableResult
@@ -707,14 +808,23 @@ public final class BoardStore {
         statusMessage = L10n.t("已插入图片（资产库已去重存储）")
     }
 
-    public func updateElement(id: UUID, recordUndo: Bool = false, _ mutate: (inout CanvasElement) -> Void) {
+    public func updateElement(
+        id: UUID,
+        recordUndo: Bool = false,
+        rebuildSpatialIndex: Bool = true,
+        _ mutate: (inout CanvasElement) -> Void
+    ) {
         guard let idx = document.elements.firstIndex(where: { $0.id == id }) else { return }
         if recordUndo { pushUndoSnapshot() }
         var copy = document.elements[idx]
         mutate(&copy)
         document.elements[idx] = copy
-        recomputeSearchMatches()
-        bumpRevision()
+        if rebuildSpatialIndex {
+            recomputeSearchMatches()
+            bumpRevision()
+        } else {
+            bumpCanvasInteractive()
+        }
     }
 
     public func updateSelectedElements(recordUndo: Bool = true, _ mutate: (inout CanvasElement) -> Void) {
@@ -1114,6 +1224,7 @@ public final class BoardStore {
         defaultRoughness = style == .architectural ? 0.0 : 1.0
         defaultRouting = style == .architectural ? .orthogonal : .curved
         bumpRevision()
+        rebuildSidebarProjectsCache()
         statusMessage = L10n.f("已切换为%@", style.chineseName)
     }
 
@@ -1371,11 +1482,13 @@ public final class BoardStore {
     public func recomputeSearchMatches() {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else {
-            searchMatches = []
-            searchHits = []
-            crossBoardHits = []
-            activeSearchIndex = 0
-            canvasRevision &+= 1
+            if !searchMatches.isEmpty || !searchHits.isEmpty || !crossBoardHits.isEmpty || activeSearchIndex != 0 {
+                searchMatches = []
+                searchHits = []
+                crossBoardHits = []
+                activeSearchIndex = 0
+                canvasRevision &+= 1
+            }
             return
         }
 
@@ -1429,10 +1542,48 @@ public final class BoardStore {
 
     // MARK: - Workspace, Folders & File Persistence
 
+    private static func flattenFolders(_ roots: [BoardFolder]) -> [BoardFolder] {
+        var result: [BoardFolder] = []
+        for folder in roots {
+            result.append(folder)
+            result.append(contentsOf: flattenFolders(folder.children))
+        }
+        return result
+    }
+
+    private func rebuildSidebarProjectsCache() {
+        cachedSidebarProjects = sidebarProjectGroups(filter: "")
+    }
+
+    private func upsertBoardSummaryInMemory(for doc: BoardDocument, at url: URL) {
+        let stdURL = url.standardizedFileURL
+        let summary = workspace.makeSummary(for: doc, at: stdURL)
+        if workspace.isInsideWorkspace(stdURL) {
+            if let idx = boards.firstIndex(where: { $0.url.standardizedFileURL == stdURL }) {
+                boards[idx] = summary
+            } else {
+                boards.append(summary)
+            }
+            boards.sort { a, b in
+                if a.isPinned != b.isPinned { return a.isPinned && !b.isPinned }
+                return a.updatedAt > b.updatedAt
+            }
+        } else {
+            if let idx = externalBoards.firstIndex(where: { $0.url.standardizedFileURL == stdURL }) {
+                externalBoards[idx] = summary
+            } else {
+                externalBoards.append(summary)
+            }
+        }
+        rebuildSidebarProjectsCache()
+    }
+
     public func refreshBoards() {
         boards = workspace.listBoards()
         folders = workspace.listFolders()
+        cachedFlatFolders = Self.flattenFolders(folders)
         refreshExternalBoards()
+        rebuildSidebarProjectsCache()
     }
 
     public func trackExternalBoard(at url: URL) {
@@ -1486,6 +1637,7 @@ public final class BoardStore {
             persistExternalBoards()
         }
         externalBoards = summaries
+        rebuildSidebarProjectsCache()
     }
 
     /// Builds a deterministic, flicker-free 3-level sidebar hierarchy: Project (Folder) -> Board -> Page.
@@ -1530,8 +1682,8 @@ public final class BoardStore {
             workspaceByFolder[summary.folderPath, default: []].append(liveOverlay(summary))
         }
 
-        // Ensure all workspace folders (including empty ones) appear as projects
-        let flatFolderPaths = workspace.flatFolders().map(\.relativePath)
+        // Ensure all workspace folders (including empty ones) appear as projects (in-memory, zero disk I/O!)
+        let flatFolderPaths = cachedFlatFolders.map(\.relativePath)
         for path in flatFolderPaths where workspaceByFolder[path] == nil {
             workspaceByFolder[path] = []
         }
@@ -1725,6 +1877,8 @@ public final class BoardStore {
     }
 
     public func createNewBoard(title: String = L10n.t("未命名画板"), inFolder folderPath: String? = nil, style: RenderStyle? = nil) {
+        autoSaveTask?.cancel()
+        autoSaveTask = nil
         if hasUnsavedChanges {
             saveCurrentBoard(silent: true)
         }
@@ -1737,6 +1891,7 @@ public final class BoardStore {
             background: document.background,
             themePreset: document.themePreset
         )
+        activePageID = document.activePageID
         let targetFolder = folderPath ?? selectedFolderFilter ?? ""
         currentFileURL = nil
         do {
@@ -1745,7 +1900,11 @@ public final class BoardStore {
         isGalleryVisible = false
         hasUnsavedChanges = false
         spatialIndex.rebuild(from: document.elements)
-        refreshBoards()
+        if let saved = currentFileURL {
+            upsertBoardSummaryInMemory(for: document, at: saved)
+        } else {
+            refreshBoards()
+        }
         canvasRevision &+= 1
     }
 
@@ -1759,6 +1918,8 @@ public final class BoardStore {
             return
         }
         do {
+            autoSaveTask?.cancel()
+            autoSaveTask = nil
             if hasUnsavedChanges {
                 saveCurrentBoard(silent: true)
             }
@@ -1770,6 +1931,7 @@ public final class BoardStore {
             selectedIDs.removeAll()
             editingElementID = nil
             document = loaded
+            activePageID = loaded.activePageID
             let isNodaFile = url.pathExtension.lowercased() == BoardDocument.fileExtension
             currentFileURL = isNodaFile ? url.standardizedFileURL : nil
             isGalleryVisible = false
@@ -1778,6 +1940,7 @@ public final class BoardStore {
                 trackExternalBoard(at: url)
             }
             spatialIndex.rebuild(from: document.elements)
+            rebuildSidebarProjectsCache()
             recomputeSearchMatches()
             if let targetID = focusElementID {
                 centerOn(elementID: targetID)
@@ -1828,9 +1991,11 @@ public final class BoardStore {
             let hadElements = !document.elements.isEmpty
             pushUndoSnapshot(actionName: L10n.t("外部工具修改"))
             document = nextDoc
+            activePageID = nextDoc.activePageID
             editingElementID = nil
             selectedIDs = selectedIDs.filter { id in document.elements.contains { $0.id == id } }
             spatialIndex.rebuild(from: document.elements)
+            rebuildSidebarProjectsCache()
             recomputeSearchMatches()
             if let focusElementID {
                 centerOn(elementID: focusElementID)
@@ -1845,6 +2010,8 @@ public final class BoardStore {
     }
 
     public func saveCurrentBoard(to explicitURL: URL? = nil, silent: Bool = false) {
+        autoSaveTask?.cancel()
+        autoSaveTask = nil
         do {
             let savedURL = try workspace.save(document, to: explicitURL ?? currentFileURL)
             currentFileURL = savedURL.standardizedFileURL
@@ -1858,7 +2025,7 @@ public final class BoardStore {
             Task.detached(priority: .utility) {
                 SpotlightIndexer.indexBoard(document: docCopy, url: savedURL, folderPath: folderRel)
             }
-            refreshBoards()
+            upsertBoardSummaryInMemory(for: document, at: savedURL)
             if !silent {
                 statusMessage = L10n.f("已保存到 %@", savedURL.lastPathComponent)
             }
