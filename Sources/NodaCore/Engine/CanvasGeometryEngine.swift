@@ -30,13 +30,22 @@ public struct AlignmentGuide: Hashable, Sendable {
 
 public enum CanvasGeometryEngine {
     /// Resolves connector points including live bindings and orthogonal Draw.io-style elbow routing.
-    public static func resolvedConnectorPoints(for element: CanvasElement, in document: BoardDocument) -> [Point2D] {
+    /// Pass a prebuilt `elementsByID` lookup dictionary in render loops to avoid O(N) scans per connector.
+    public static func resolvedConnectorPoints(
+        for element: CanvasElement,
+        in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement]? = nil
+    ) -> [Point2D] {
         guard element.kind.isConnector else { return element.points }
         var start = element.points.first ?? element.frame.origin
         var end = element.points.last ?? Point2D(x: element.frame.maxX, y: element.frame.maxY)
 
-        let sourceElement = element.startBinding.flatMap { document.element(withID: $0.elementID) }
-        let targetElement = element.endBinding.flatMap { document.element(withID: $0.elementID) }
+        let sourceElement = element.startBinding.flatMap { binding in
+            elementsByID?[binding.elementID] ?? document.element(withID: binding.elementID)
+        }
+        let targetElement = element.endBinding.flatMap { binding in
+            elementsByID?[binding.elementID] ?? document.element(withID: binding.elementID)
+        }
 
         if let src = sourceElement, let binding = element.startBinding {
             let ref = targetElement?.boundingBox.center ?? end
@@ -76,20 +85,49 @@ public enum CanvasGeometryEngine {
         }
     }
 
-    public static func hitTest(point: Point2D, in document: BoardDocument, tolerance: Double = 8.0) -> CanvasElement? {
-        let hiddenMindMap = MindMapLayoutEngine.hiddenNodeIDs(in: document.elements)
-        let ordered = document.sortedElements.reversed()
-        var frameCandidate: CanvasElement?
+    public static func hitTest(
+        point: Point2D,
+        in document: BoardDocument,
+        spatialIndex: SpatialGridIndex? = nil,
+        tolerance: Double = 8.0
+    ) -> CanvasElement? {
+        let elements = document.elements
+        guard !elements.isEmpty else { return nil }
 
-        for element in ordered {
-            if hiddenMindMap.contains(element.id) { continue }
+        let hasCollapsedMindMap = elements.contains { $0.kind == .mindMapNode && $0.isMindMapCollapsed }
+        let hiddenMindMap: Set<UUID> = hasCollapsedMindMap ? MindMapLayoutEngine.hiddenNodeIDs(in: elements) : []
+        let byID = Dictionary(uniqueKeysWithValues: elements.map { ($0.id, $0) })
+
+        let candidates: [CanvasElement]
+        if let spatialIndex, elements.count > 48 {
+            let queryRect = Rect2D(
+                x: point.x - tolerance * 2,
+                y: point.y - tolerance * 2,
+                width: tolerance * 4,
+                height: tolerance * 4
+            )
+            let nearbyIDs = spatialIndex.query(rect: queryRect)
+            // Connectors can span cells beyond their initial frame if bound, so include connectors safely
+            var list: [CanvasElement] = []
+            list.reserveCapacity(nearbyIDs.count + 8)
+            for el in elements where nearbyIDs.contains(el.id) || el.kind.isConnector {
+                list.append(el)
+            }
+            candidates = list.sorted { $0.zIndex > $1.zIndex }
+        } else {
+            candidates = document.sortedElements.reversed()
+        }
+
+        var frameCandidate: CanvasElement?
+        for element in candidates {
+            if !hiddenMindMap.isEmpty && hiddenMindMap.contains(element.id) { continue }
             if element.kind == .frame {
                 if element.frame.contains(point), frameCandidate == nil {
                     frameCandidate = element
                 }
                 continue
             }
-            if hits(element: element, at: point, in: document, tolerance: tolerance) {
+            if hits(element: element, at: point, in: document, elementsByID: byID, tolerance: tolerance) {
                 return element
             }
         }
@@ -100,11 +138,12 @@ public enum CanvasGeometryEngine {
         element: CanvasElement,
         at point: Point2D,
         in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement]? = nil,
         tolerance: Double = 8.0
     ) -> Bool {
         switch element.kind {
         case .arrow, .line:
-            let pts = resolvedConnectorPoints(for: element, in: document)
+            let pts = resolvedConnectorPoints(for: element, in: document, elementsByID: elementsByID)
             return distanceToPolyline(point: point, polyline: pts) <= max(tolerance, element.strokeWidth + 5)
         case .freehand:
             return distanceToPolyline(point: point, polyline: element.points) <= max(tolerance, element.strokeWidth + 6)

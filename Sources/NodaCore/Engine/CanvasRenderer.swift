@@ -87,22 +87,48 @@ public enum CanvasRenderer {
             height: viewSize.height / document.viewport.zoom + 320
         )
 
+        // Pre-sort and pre-index elements ONCE per frame (avoids O(N log N) twice + O(N*E) connector lookups)
+        let sortedElements = document.sortedElements
+        let elementsByID = Dictionary(uniqueKeysWithValues: sortedElements.map { ($0.id, $0) })
+        let hasMindMap = sortedElements.contains { $0.kind == .mindMapNode }
+        let hasCollapsedMindMap = hasMindMap && sortedElements.contains { $0.kind == .mindMapNode && $0.isMindMapCollapsed }
+        let hiddenMindMap: Set<UUID> = hasCollapsedMindMap ? MindMapLayoutEngine.hiddenNodeIDs(in: sortedElements) : []
+
         // 4a. Draw Mind Map organic Bezier branches behind nodes
-        let hiddenMindMap = MindMapLayoutEngine.hiddenNodeIDs(in: document.elements)
-        drawMindMapBranches(in: document, hiddenIDs: hiddenMindMap, context: context, darkCanvas: darkCanvas)
+        if hasMindMap {
+            drawMindMapBranches(
+                sortedElements: sortedElements,
+                byID: elementsByID,
+                documentStyle: document.renderStyle,
+                hiddenIDs: hiddenMindMap,
+                visibleWorld: visibleWorld,
+                context: context,
+                darkCanvas: darkCanvas
+            )
+        }
 
         // 4b. Render elements in z-order (frames naturally stay lowest by zIndex)
-        for element in document.sortedElements {
-            if hiddenMindMap.contains(element.id) { continue }
-            let box = element.boundingBox.cgRect
-            if !element.kind.isConnector && !box.intersects(visibleWorld) {
-                continue
+        for element in sortedElements {
+            if !hiddenMindMap.isEmpty && hiddenMindMap.contains(element.id) { continue }
+            if !element.kind.isConnector {
+                let box = element.boundingBox.cgRect
+                if !box.intersects(visibleWorld) {
+                    continue
+                }
             }
-            drawElement(element, in: document, context: context, darkCanvas: darkCanvas, overlay: overlay)
+            drawElement(
+                element,
+                in: document,
+                elementsByID: elementsByID,
+                visibleWorld: visibleWorld,
+                context: context,
+                darkCanvas: darkCanvas,
+                overlay: overlay
+            )
 
             if element.kind == .mindMapNode {
                 let hiddenCount = element.isMindMapCollapsed
-                    ? MindMapLayoutEngine.descendantIDs(of: element.id, in: document.elements).count
+                    ? MindMapLayoutEngine.descendantIDs(of: element.id, in: sortedElements).count
                     : 0
                 if hiddenCount > 0 {
                     drawCollapsedBadge(count: hiddenCount, for: element, in: document, context: context, darkCanvas: darkCanvas)
@@ -111,7 +137,7 @@ public enum CanvasRenderer {
                 }
             }
 
-            if overlay.highlightedSearchIDs.contains(element.id) {
+            if !overlay.highlightedSearchIDs.isEmpty && overlay.highlightedSearchIDs.contains(element.id) {
                 let isCurrent = overlay.activeSearchID == element.id
                 drawSearchHighlight(for: element, isCurrent: isCurrent, zoom: document.viewport.zoom, context: context)
             }
@@ -133,7 +159,15 @@ public enum CanvasRenderer {
                 context.strokePath()
                 context.restoreGState()
             } else {
-                drawElement(draft, in: document, context: context, darkCanvas: darkCanvas, overlay: overlay)
+                drawElement(
+                    draft,
+                    in: document,
+                    elementsByID: elementsByID,
+                    visibleWorld: visibleWorld,
+                    context: context,
+                    darkCanvas: darkCanvas,
+                    overlay: overlay
+                )
             }
         }
 
@@ -143,24 +177,27 @@ public enum CanvasRenderer {
         }
 
         // 7. Selection outline, resize handles, rotation handle, connector handles & table edge '+' bars
-        let selectedElements = document.elements.filter { overlay.selectedIDs.contains($0.id) }
-        if !selectedElements.isEmpty {
-            drawSelectionOverlay(
-                for: selectedElements,
-                in: document,
-                zoom: document.viewport.zoom,
-                overlay: overlay,
-                context: context
-            )
+        if !overlay.selectedIDs.isEmpty {
+            let selectedElements = sortedElements.filter { overlay.selectedIDs.contains($0.id) }
+            if !selectedElements.isEmpty {
+                drawSelectionOverlay(
+                    for: selectedElements,
+                    in: document,
+                    elementsByID: elementsByID,
+                    zoom: document.viewport.zoom,
+                    overlay: overlay,
+                    context: context
+                )
+            }
         }
 
         // 8. Interactive anchor port dots on hovered/selected/snap-target shapes
-        drawAnchorPorts(in: document, overlay: overlay, zoom: document.viewport.zoom, context: context)
+        drawAnchorPorts(elementsByID: elementsByID, overlay: overlay, zoom: document.viewport.zoom, context: context)
 
         // 9. Hovered element subtle highlight
         if let hoveredID = overlay.hoveredID,
            !overlay.selectedIDs.contains(hoveredID),
-           let hovered = document.element(withID: hoveredID) {
+           let hovered = elementsByID[hoveredID] {
             let pad = 3.0 / document.viewport.zoom
             let rect = hovered.boundingBox.cgRect.insetBy(dx: -pad, dy: -pad)
             context.saveGState()
@@ -241,6 +278,8 @@ public enum CanvasRenderer {
     private static func drawElement(
         _ element: CanvasElement,
         in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement],
+        visibleWorld: CGRect,
         context: CGContext,
         darkCanvas: Bool,
         overlay: CanvasRenderOverlay
@@ -260,7 +299,17 @@ public enum CanvasRenderer {
         let roughness = RoughEngine.effectiveRoughness(for: element, documentStyle: document.renderStyle)
 
         if element.kind.isConnector {
-            drawConnector(element, in: document, roughness: roughness, strokeColor: strokeCG, hideText: isInlineEditingText, context: context, darkCanvas: darkCanvas)
+            drawConnector(
+                element,
+                in: document,
+                elementsByID: elementsByID,
+                visibleWorld: visibleWorld,
+                roughness: roughness,
+                strokeColor: strokeCG,
+                hideText: isInlineEditingText,
+                context: context,
+                darkCanvas: darkCanvas
+            )
             context.restoreGState()
             return
         }
@@ -350,8 +399,10 @@ public enum CanvasRenderer {
                 context.setFillColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: darkCanvas ? 0.16 : 0.44))
                 context.fill(element.frame.cgRect)
 
-                let hachure = RoughEngine.hachureFillPath(
-                    in: element.frame.standardized,
+                let box = element.frame.standardized
+                let hachure = CanvasRenderCache.shared.localHachureFillPath(
+                    width: box.width,
+                    height: box.height,
                     crossHatch: element.fillStyle == .crossHatch,
                     roughness: roughness,
                     seed: element.seed
@@ -363,8 +414,11 @@ public enum CanvasRenderer {
                 }
                 context.setLineWidth(max(element.strokeWidth * 0.8, 1.3))
                 context.setLineCap(.round)
+                context.saveGState()
+                context.translateBy(x: box.x, y: box.y)
                 context.addPath(hachure)
                 context.strokePath()
+                context.restoreGState()
             }
 
             // Sticky note folded bottom-right dog-ear detail
@@ -383,15 +437,19 @@ public enum CanvasRenderer {
             context.restoreGState()
         }
 
-        // Shape stroke
-        let strokePath = RoughEngine.shapeStrokePath(for: element, documentStyle: document.renderStyle)
+        // Shape stroke (cached local-origin RoughEngine path translated into world space)
+        let stdBox = element.frame.standardized
+        let localStrokePath = CanvasRenderCache.shared.localShapeStrokePath(for: element, documentStyle: document.renderStyle)
+        context.saveGState()
+        context.translateBy(x: stdBox.x, y: stdBox.y)
         context.setStrokeColor(strokeCG)
         context.setLineWidth(element.strokeWidth)
         context.setLineCap(.round)
         context.setLineJoin(.round)
         applyDash(element.kind == .frame ? .dashed : element.strokeStyle, lineWidth: element.strokeWidth, in: context)
-        context.addPath(strokePath)
+        context.addPath(localStrokePath)
         context.strokePath()
+        context.restoreGState()
 
         // Optional SF Symbol icon badge in top-left of shape
         let hasIcon = element.iconName != nil && element.kind != .diamond && element.kind != .frame && element.kind != .stickyNote
@@ -484,8 +542,14 @@ public enum CanvasRenderer {
         context.addPath(clip)
         context.clip()
 
-        if let data = document.resolvedImageData(for: element), let image = NSImage(data: data) {
-            image.draw(in: rect)
+        if let cgImage = CanvasRenderCache.shared.decodedCGImage(for: element, in: document) {
+            // Flip locally so CGContext.draw renders upright in flipped (y-down) canvas coordinates
+            context.saveGState()
+            context.translateBy(x: rect.minX, y: rect.maxY)
+            context.scaleBy(x: 1, y: -1)
+            context.interpolationQuality = .high
+            context.draw(cgImage, in: CGRect(origin: .zero, size: rect.size))
+            context.restoreGState()
         } else {
             context.setFillColor(CGColor(srgbRed: 0.9, green: 0.91, blue: 0.94, alpha: 1))
             context.fill(rect)
@@ -627,31 +691,37 @@ public enum CanvasRenderer {
         }
         context.restoreGState()
 
-        // Outer table border
-        let outerPath = RoughEngine.shapeStrokePath(for: element, documentStyle: document.renderStyle)
+        // Outer table border (cached local-origin stroke path)
+        let localOuterPath = CanvasRenderCache.shared.localShapeStrokePath(for: element, documentStyle: document.renderStyle)
+        context.saveGState()
+        context.translateBy(x: box.x, y: box.y)
         context.setStrokeColor(strokeColor.copy(alpha: 0.72) ?? strokeColor)
         context.setLineWidth(element.strokeWidth)
         context.setLineCap(.round)
         context.setLineJoin(.round)
-        context.addPath(outerPath)
+        context.addPath(localOuterPath)
         context.strokePath()
+        context.restoreGState()
     }
 
     private static func drawMindMapBranches(
-        in document: BoardDocument,
+        sortedElements: [CanvasElement],
+        byID: [UUID: CanvasElement],
+        documentStyle: RenderStyle,
         hiddenIDs: Set<UUID>,
+        visibleWorld: CGRect,
         context: CGContext,
         darkCanvas: Bool
     ) {
-        let byID = Dictionary(uniqueKeysWithValues: document.elements.map { ($0.id, $0) })
-        for child in document.sortedElements where child.kind == .mindMapNode {
-            guard !hiddenIDs.contains(child.id),
+        for child in sortedElements where child.kind == .mindMapNode {
+            guard (hiddenIDs.isEmpty || !hiddenIDs.contains(child.id)),
                   let pid = child.mindMapParentID,
-                  !hiddenIDs.contains(pid),
+                  (hiddenIDs.isEmpty || !hiddenIDs.contains(pid)),
                   let parent = byID[pid] else { continue }
 
             let pBox = parent.frame.standardized
             let cBox = child.frame.standardized
+            if !pBox.cgRect.union(cBox.cgRect).intersects(visibleWorld) { continue }
             let layout = child.mindMapLayout ?? parent.mindMapLayout ?? .balanced
 
             let start: Point2D
@@ -676,7 +746,7 @@ public enum CanvasRenderer {
 
             let branchColor = child.strokeColor.cgColor(darkCanvas: darkCanvas)
             let width = child.mindMapLevel <= 1 ? 2.6 : 1.8
-            let roughness = RoughEngine.effectiveRoughness(for: child, documentStyle: document.renderStyle)
+            let roughness = RoughEngine.effectiveRoughness(for: child, documentStyle: documentStyle)
 
             context.saveGState()
             context.setStrokeColor(branchColor.copy(alpha: 0.85) ?? branchColor)
@@ -746,23 +816,23 @@ public enum CanvasRenderer {
     }
 
     private static func drawAnchorPorts(
-        in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement],
         overlay: CanvasRenderOverlay,
         zoom: Double,
         context: CGContext
     ) {
         var portElements: [CanvasElement] = []
-        if let hoveredID = overlay.hoveredID, let el = document.element(withID: hoveredID) {
+        if let hoveredID = overlay.hoveredID, let el = elementsByID[hoveredID] {
             portElements.append(el)
         }
         if overlay.selectedIDs.count == 1, let sid = overlay.selectedIDs.first,
            !portElements.contains(where: { $0.id == sid }),
-           let el = document.element(withID: sid) {
+           let el = elementsByID[sid] {
             portElements.append(el)
         }
         if let snapID = overlay.snapTargetBinding?.elementID,
            !portElements.contains(where: { $0.id == snapID }),
-           let el = document.element(withID: snapID) {
+           let el = elementsByID[snapID] {
             portElements.append(el)
         }
 
@@ -792,10 +862,7 @@ public enum CanvasRenderer {
     }
 
     private static func drawIconBadge(iconName: String, in rect: CGRect, color: CGColor, context: CGContext) {
-        guard let nsColor = NSColor(cgColor: color) else { return }
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [nsColor]))
-        guard let img = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)?.withSymbolConfiguration(config) else {
+        guard let img = CanvasRenderCache.shared.symbolImage(named: iconName, color: color) else {
             return
         }
         let iconRect = CGRect(x: rect.minX + 10, y: rect.midY - 8, width: 16, height: 16)
@@ -805,14 +872,27 @@ public enum CanvasRenderer {
     private static func drawConnector(
         _ element: CanvasElement,
         in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement],
+        visibleWorld: CGRect,
         roughness: Double,
         strokeColor: CGColor,
         hideText: Bool = false,
         context: CGContext,
         darkCanvas: Bool
     ) {
-        let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: element, in: document)
+        let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: element, in: document, elementsByID: elementsByID)
         guard pts.count >= 2 else { return }
+
+        // Viewport culling for off-screen connectors
+        var minX = pts[0].x, maxX = pts[0].x, minY = pts[0].y, maxY = pts[0].y
+        for p in pts.dropFirst() {
+            if p.x < minX { minX = p.x }
+            if p.x > maxX { maxX = p.x }
+            if p.y < minY { minY = p.y }
+            if p.y > maxY { maxY = p.y }
+        }
+        let connBounds = CGRect(x: minX - 24, y: minY - 24, width: (maxX - minX) + 48, height: (maxY - minY) + 48)
+        if !connBounds.intersects(visibleWorld) { return }
 
         let (path, startAngle, endAngle) = RoughEngine.connectorPath(
             points: pts,
@@ -886,27 +966,8 @@ public enum CanvasRenderer {
         verticalAlignment: TextVerticalAlignment = .middle,
         bold: Bool = false
     ) {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = alignment
-        paragraph.lineBreakMode = .byWordWrapping
-        paragraph.lineSpacing = 3
-
-        let font: NSFont
-        let effectiveFamily: TextFontFamily = fontFamily == .auto ? (style == .sketchy ? .handDrawn : .sans) : fontFamily
-        let weight: NSFont.Weight = bold ? .bold : .medium
-        switch effectiveFamily {
-        case .handDrawn:
-            let base = NSFont.systemFont(ofSize: fontSize, weight: weight)
-            if let desc = base.fontDescriptor.withDesign(.rounded), let rounded = NSFont(descriptor: desc, size: fontSize) {
-                font = rounded
-            } else {
-                font = base
-            }
-        case .mono:
-            font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: weight)
-        case .sans, .auto:
-            font = NSFont.systemFont(ofSize: fontSize, weight: weight)
-        }
+        let paragraph = CanvasRenderCache.shared.paragraphStyle(for: alignment)
+        let font = CanvasRenderCache.shared.font(size: fontSize, family: fontFamily, style: style, bold: bold)
 
         let nsColor = NSColor(cgColor: color) ?? .labelColor
         let attrs: [NSAttributedString.Key: Any] = [
@@ -970,17 +1031,26 @@ public enum CanvasRenderer {
         context.saveGState()
         switch document.background {
         case .dots:
+            // Auto-double dot spacing when zoomed far out & batch all dots into ONE CoreGraphics fillPath
+            var dotStep = step
+            while dotStep < 14 { dotStep *= 2 }
+            let dStartX = viewport.offset.x.truncatingRemainder(dividingBy: dotStep)
+            let dStartY = viewport.offset.y.truncatingRemainder(dividingBy: dotStep)
             context.setFillColor(CGColor(srgbRed: baseTint.r, green: baseTint.g, blue: baseTint.b, alpha: baseAlpha))
             let radius = min(max(1.3 * sqrt(viewport.zoom), 0.9), 2.3)
-            var x = startX < 0 ? startX + step : startX
+            let diam = radius * 2
+            let dotsPath = CGMutablePath()
+            var x = dStartX < 0 ? dStartX + dotStep : dStartX
             while x < viewSize.width {
-                var y = startY < 0 ? startY + step : startY
+                var y = dStartY < 0 ? dStartY + dotStep : dStartY
                 while y < viewSize.height {
-                    context.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
-                    y += step
+                    dotsPath.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: diam, height: diam))
+                    y += dotStep
                 }
-                x += step
+                x += dotStep
             }
+            context.addPath(dotsPath)
+            context.fillPath()
 
         case .grid:
             let minorColor = CGColor(srgbRed: baseTint.r, green: baseTint.g, blue: baseTint.b, alpha: baseAlpha * 0.45)
@@ -1060,13 +1130,14 @@ public enum CanvasRenderer {
     private static func drawSelectionOverlay(
         for elements: [CanvasElement],
         in document: BoardDocument,
+        elementsByID: [UUID: CanvasElement],
         zoom: Double,
         overlay: CanvasRenderOverlay,
         context: CGContext
     ) {
         // Special interactive Start/End handles when a single connector is selected
         if elements.count == 1, let conn = elements.first, conn.kind.isConnector {
-            let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: conn, in: document)
+            let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: conn, in: document, elementsByID: elementsByID)
             if let first = pts.first, let last = pts.last {
                 context.saveGState()
                 let r = 5.5 / zoom
@@ -1085,7 +1156,7 @@ public enum CanvasRenderer {
 
         let boxes = elements.map { element -> Rect2D in
             if element.kind.isConnector {
-                let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: element, in: document)
+                let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: element, in: document, elementsByID: elementsByID)
                 if let first = pts.first {
                     return pts.dropFirst().reduce(Rect2D(origin: first, size: .zero)) { acc, pt in
                         acc.union(Rect2D(origin: pt, size: .zero))

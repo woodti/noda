@@ -108,10 +108,7 @@ struct ContentView: View {
 
                                     TextField(L10n.t("画板标题"), text: Binding(
                                         get: { store.document.title },
-                                        set: {
-                                            store.document.title = $0
-                                            store.bumpRevision()
-                                        }
+                                        set: { store.renameCurrentBoardTitle($0) }
                                     ))
                                     .textFieldStyle(.plain)
                                     .font(.system(size: 13, weight: .semibold))
