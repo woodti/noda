@@ -56,10 +56,10 @@ STAGE="$PWD/dist/dmg-stage"
 DMG="$PWD/dist/Noda-$VERSION-arm64.dmg"
 rm -rf "$STAGE" "$DMG"
 mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/Noda.app"
+ditto "$APP" "$STAGE/Noda.app"
 ln -s /Applications "$STAGE/Applications"
 
-hdiutil create -volname "诺达画板 $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+hdiutil create -quiet -volname "诺达画板 $VERSION" -srcfolder "$STAGE" -ov -format ULMO "$DMG"
 rm -rf "$STAGE"
 
 # Sign the DMG container itself with Developer ID when available

@@ -731,5 +731,10 @@ enum TranslationsFR {
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Masque les barres d'outils pour ne garder que le canevas et la minicarte (idéal pour présenter ou collaborer avec un agent)",
         "默认工作区": "Espace par défaut",
         "从列表移除": "Retirer de la liste",
+        "软件更新": "Mise à jour logicielle",
+        "当前版本": "Version actuelle",
+        "自动检查更新": "Rechercher automatiquement les mises à jour",
+        "自动下载并安装": "Télécharger et installer automatiquement",
+        "每天自动检查一次。自动下载的新版本会在退出诺达画板时安装。": "Vérifie une fois par jour. Les mises à jour téléchargées s'installent à la fermeture de Noda.",
     ]
 }

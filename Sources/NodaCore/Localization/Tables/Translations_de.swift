@@ -731,5 +731,10 @@ enum TranslationsDE {
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Blendet alle Symbolleisten aus und zeigt nur Leinwand und Minimap für Präsentationen und Agent-Zusammenarbeit",
         "默认工作区": "Standard-Arbeitsbereich",
         "从列表移除": "Aus Liste entfernen",
+        "软件更新": "Softwareupdate",
+        "当前版本": "Aktuelle Version",
+        "自动检查更新": "Automatisch nach Updates suchen",
+        "自动下载并安装": "Updates automatisch laden und installieren",
+        "每天自动检查一次。自动下载的新版本会在退出诺达画板时安装。": "Prüft einmal täglich. Geladene Updates werden beim Beenden von Noda installiert.",
     ]
 }

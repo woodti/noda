@@ -731,5 +731,10 @@ enum TranslationsEN {
         "隐藏所有工具栏，仅保留全屏画布与小地图（适合演示及与 Agent 协作）": "Hide all toolbars, keeping only the full-bleed canvas and minimap for presenting or collaborating with AI agents",
         "默认工作区": "Default Workspace",
         "从列表移除": "Remove from List",
+        "软件更新": "Software Update",
+        "当前版本": "Current Version",
+        "自动检查更新": "Check for updates automatically",
+        "自动下载并安装": "Download and install updates automatically",
+        "每天自动检查一次。自动下载的新版本会在退出诺达画板时安装。": "Checks once a day. Downloaded updates install when you quit Noda.",
     ]
 }

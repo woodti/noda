@@ -11,6 +11,9 @@ let package = Package(
         .executable(name: "Noda", targets: ["Noda"]),
         .executable(name: "NodaCLI", targets: ["NodaCLI"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
+    ],
     targets: [
         .target(
             name: "NodaCore",
@@ -18,13 +21,30 @@ let package = Package(
         ),
         .executableTarget(
             name: "Noda",
-            dependencies: ["NodaCore"],
-            path: "Sources/Noda"
+            dependencies: [
+                "NodaCore",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
+            path: "Sources/Noda",
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
+                    "-Xlinker", "-rpath", "-Xlinker", "@executable_path",
+                    "-Xlinker", "-dead_strip"
+                ])
+            ]
         ),
         .executableTarget(
             name: "NodaCLI",
             dependencies: ["NodaCore"],
-            path: "Sources/NodaCLI"
+            path: "Sources/NodaCLI",
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
+                    "-Xlinker", "-rpath", "-Xlinker", "@executable_path",
+                    "-Xlinker", "-dead_strip"
+                ])
+            ]
         ),
         .testTarget(
             name: "NodaCoreTests",

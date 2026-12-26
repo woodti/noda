@@ -43,6 +43,7 @@ struct NodaApp: App {
     @NSApplicationDelegateAdaptor(NodaAppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
     @State private var store = BoardStore()
+    @State private var updater = AppUpdater()
     @State private var langManager = LocalizationManager.shared
     @State private var primaryWindowID = UUID()
 
@@ -102,11 +103,15 @@ struct NodaApp: App {
         .defaultSize(width: 1380, height: 860)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button(L10n.t("检查更新…")) {
-                    if WoodUIToolsBridge.isInstalled {
-                        WoodUIToolsBridge.openUpdate(appId: "noda")
-                    } else {
-                        checkForUpdatesInteractively()
+                if updater.isAvailable {
+                    CheckForUpdatesButton(updater: updater)
+                } else {
+                    Button(L10n.t("检查更新…")) {
+                        if WoodUIToolsBridge.isInstalled {
+                            WoodUIToolsBridge.openUpdate(appId: "noda")
+                        } else {
+                            checkForUpdatesInteractively()
+                        }
                     }
                 }
                 Button(L10n.t("更多 WoodUI 原生应用…")) {
@@ -410,7 +415,7 @@ struct NodaApp: App {
         .defaultSize(width: 1320, height: 840)
 
         Settings {
-            SettingsView(store: store)
+            SettingsView(store: store, updater: updater)
         }
     }
 
