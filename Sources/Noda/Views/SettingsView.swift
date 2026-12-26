@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var store: BoardStore
+    var updater: AppUpdater
     @State private var langManager = LocalizationManager.shared
     @State private var appearanceManager = AppearanceManager.shared
     @State private var isTestingAI = false
@@ -114,6 +115,24 @@ struct SettingsView: View {
                         NSWorkspace.shared.open(store.skillLibrary.skillsDirectory)
                     }
                     .controlSize(.small)
+                }
+            }
+
+            if updater.isAvailable {
+                Section {
+                    LabeledContent(L10n.t("当前版本")) {
+                        HStack(spacing: 8) {
+                            Text(updater.currentVersion).monospacedDigit()
+                            CheckForUpdatesButton(updater: updater)
+                        }
+                    }
+                    Toggle(L10n.t("自动检查更新"), isOn: updater.binding(\.automaticallyChecksForUpdates))
+                    Toggle(L10n.t("自动下载并安装"), isOn: updater.binding(\.automaticallyDownloadsUpdates))
+                        .disabled(!updater.automaticallyChecksForUpdates)
+                } header: {
+                    Text(L10n.t("软件更新"))
+                } footer: {
+                    Text(L10n.t("每天自动检查一次。自动下载的新版本会在退出诺达画板时安装。"))
                 }
             }
         }
@@ -260,7 +279,11 @@ struct SettingsView: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Button {
-                        runUpdateCheck()
+                        if updater.isAvailable {
+                            updater.checkForUpdates()
+                        } else {
+                            runUpdateCheck()
+                        }
                     } label: {
                         HStack(spacing: 6) {
                             if isCheckingUpdate {
@@ -272,7 +295,7 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isCheckingUpdate)
+                    .disabled(updater.isAvailable ? !updater.canCheck : isCheckingUpdate)
 
                     Button {
                         if let url = URL(string: "https://t.me/noda_mac") {
