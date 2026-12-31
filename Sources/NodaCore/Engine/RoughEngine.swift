@@ -65,7 +65,7 @@ public enum RoughEngine {
         switch element.kind {
         case .rectangle, .stickyNote:
             return rectanglePath(rect: box, cornerRadius: element.kind == .stickyNote ? 4 : 0, roughness: r, seed: element.seed)
-        case .roundedRectangle, .frame, .mindMapNode, .table:
+        case .roundedRectangle, .frame, .mindMapNode, .table, .card, .codeBlock:
             let radius = min(element.cornerRadius, min(box.width, box.height) * 0.45)
             return rectanglePath(rect: box, cornerRadius: max(radius, 8), roughness: r, seed: element.seed)
         case .ellipse:
@@ -86,7 +86,7 @@ public enum RoughEngine {
         switch element.kind {
         case .rectangle, .stickyNote:
             return CGPath(roundedRect: box.cgRect, cornerWidth: 3, cornerHeight: 3, transform: nil)
-        case .roundedRectangle, .frame, .mindMapNode, .table:
+        case .roundedRectangle, .frame, .mindMapNode, .table, .card, .codeBlock:
             let radius = max(min(element.cornerRadius, min(box.width, box.height) * 0.45), 8)
             return CGPath(roundedRect: box.cgRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         case .ellipse:

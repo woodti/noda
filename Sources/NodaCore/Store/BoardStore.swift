@@ -545,6 +545,131 @@ public final class BoardStore {
         statusMessage = L10n.f("已插入「%@」", template.localizedName)
     }
 
+    // MARK: - Collapsible Card, Code Block & Board Templates
+
+    public func toggleElementCollapse(id: UUID) {
+        guard let idx = document.elements.firstIndex(where: { $0.id == id && ($0.kind == .card || $0.kind == .codeBlock) }) else {
+            return
+        }
+        pushUndoSnapshot(actionName: L10n.t("折叠/展开"))
+        var el = document.elements[idx]
+        let headerH = CanvasGeometryEngine.headerHeight(for: el.kind)
+        if el.isCollapsed {
+            el.isCollapsed = false
+            let savedH: Double?
+            switch el.metadata["expandedHeight"] {
+            case .double(let d)?: savedH = d
+            case .int(let i)?: savedH = Double(i)
+            default: savedH = nil
+            }
+            if let savedH, savedH > headerH + 20 {
+                el.frame.height = savedH
+            } else {
+                el.frame.height = el.kind == .codeBlock ? 180 : 150
+            }
+        } else {
+            el.metadata["expandedHeight"] = .double(el.frame.height)
+            el.isCollapsed = true
+            el.frame.height = headerH
+        }
+        document.elements[idx] = el
+        bumpRevision()
+        scheduleAutoSave()
+    }
+
+    public func toggleCardChecklistItem(elementID: UUID, lineIndex: Int) {
+        guard let idx = document.elements.firstIndex(where: { $0.id == elementID && $0.kind == .card }) else {
+            return
+        }
+        var lines = document.elements[idx].text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard lines.indices.contains(lineIndex) else { return }
+        let line = lines[lineIndex]
+        if line.hasPrefix("- [ ] ") {
+            lines[lineIndex] = "- [x] " + String(line.dropFirst(6))
+        } else if line.hasPrefix("- [x] ") || line.hasPrefix("- [X] ") {
+            lines[lineIndex] = "- [ ] " + String(line.dropFirst(6))
+        } else {
+            return
+        }
+        pushUndoSnapshot(actionName: L10n.t("切换清单状态"))
+        document.elements[idx].text = lines.joined(separator: "\n")
+        recomputeSearchMatches()
+        bumpRevision()
+        scheduleAutoSave()
+    }
+
+    public func appendCardChecklistItem(elementID: UUID) {
+        guard let idx = document.elements.firstIndex(where: { $0.id == elementID && $0.kind == .card }) else {
+            return
+        }
+        pushUndoSnapshot(actionName: L10n.t("添加清单项"))
+        var el = document.elements[idx]
+        if el.isCollapsed {
+            el.isCollapsed = false
+            let savedH: Double?
+            switch el.metadata["expandedHeight"] {
+            case .double(let d)?: savedH = d
+            case .int(let i)?: savedH = Double(i)
+            default: savedH = nil
+            }
+            if let savedH, savedH > 80 {
+                el.frame.height = savedH
+            } else {
+                el.frame.height = 160
+            }
+        }
+        let itemText = "- [ ] " + L10n.t("待办事项")
+        if el.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            el.text = itemText
+        } else {
+            el.text += "\n" + itemText
+        }
+        let lineCount = el.text.split(separator: "\n", omittingEmptySubsequences: false).count
+        let neededH = CanvasGeometryEngine.headerHeight(for: .card) + 22 + Double(lineCount) * max(el.fontSize * 1.55, 22)
+        if el.frame.height < neededH {
+            el.frame.height = neededH
+        }
+        document.elements[idx] = el
+        recomputeSearchMatches()
+        bumpRevision()
+        scheduleAutoSave()
+    }
+
+    public func setCodeBlockLanguage(elementID: UUID, language: String) {
+        guard let idx = document.elements.firstIndex(where: { $0.id == elementID && $0.kind == .codeBlock }) else {
+            return
+        }
+        pushUndoSnapshot(actionName: L10n.t("切换代码语言"))
+        document.elements[idx].codeLanguage = language
+        recomputeSearchMatches()
+        bumpRevision()
+        scheduleAutoSave()
+    }
+
+    public func insertBoardTemplate(_ template: BoardTemplate, asNewBoard: Bool = false) {
+        if asNewBoard {
+            createNewBoard(title: template.localizedName, style: template.renderStyle)
+            let created = template.instantiate(origin: Point2D(x: 60, y: 60), renderStyle: template.renderStyle, baseZIndex: 1)
+            document.elements = created
+            selectedIDs = []
+            recomputeSearchMatches()
+            bumpRevision()
+            zoomToFit(elements: created)
+            saveCurrentBoard(silent: true)
+            statusMessage = L10n.f("已从模板创建「%@」", template.localizedName)
+        } else {
+            let origin: Point2D
+            if let bounds = document.contentBounds {
+                origin = Point2D(x: bounds.maxX + 90, y: bounds.minY)
+            } else {
+                origin = Point2D(x: viewportCenterWorld.x - 420, y: viewportCenterWorld.y - 240)
+            }
+            let created = template.instantiate(origin: origin, renderStyle: document.renderStyle, baseZIndex: nextZIndex())
+            addElements(created, replaceExisting: false)
+            statusMessage = L10n.f("已插入模板「%@」", template.localizedName)
+        }
+    }
+
     // MARK: - Mind Map Operations
 
     @discardableResult

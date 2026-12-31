@@ -229,6 +229,49 @@ struct FloatingSelectionBarView: View {
                         .help(L10n.t("复制为 Markdown 表格"))
                     }
 
+                    // 6b. Contextual Collapsible Card / Code Block actions
+                    if store.selectedIDs.count == 1 && (active.kind == .card || active.kind == .codeBlock) {
+                        Divider().frame(height: 16)
+                        Button {
+                            store.toggleElementCollapse(id: active.id)
+                        } label: {
+                            Label(
+                                active.isCollapsed ? L10n.t("展开") : L10n.t("收起"),
+                                systemImage: active.isCollapsed ? "chevron.down.circle" : "chevron.up.circle"
+                            )
+                            .font(.system(size: 11.5, weight: .medium))
+                        }
+                        .buttonStyle(.plain)
+                        .help(active.isCollapsed ? L10n.t("展开卡片") : L10n.t("收起卡片"))
+
+                        if active.kind == .card {
+                            Button {
+                                store.appendCardChecklistItem(elementID: active.id)
+                            } label: {
+                                Label(L10n.t("清单项"), systemImage: "checklist")
+                                    .font(.system(size: 11.5, weight: .medium))
+                            }
+                            .buttonStyle(.plain)
+                            .help(L10n.t("＋ 添加清单项"))
+                        } else if active.kind == .codeBlock {
+                            Menu {
+                                ForEach(["swift", "typescript", "python", "sql", "json", "bash", "go", "rust", "markdown"], id: \.self) { lang in
+                                    Button(lang.uppercased()) {
+                                        store.setCodeBlockLanguage(elementID: active.id, language: lang)
+                                    }
+                                }
+                            } label: {
+                                Text((active.codeLanguage ?? "swift").uppercased())
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
+                                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+                            }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                        }
+                    }
+
                     // 7. Contextual Connector routing
                     if store.selectedIDs.count == 1 && active.kind.isConnector {
                         Divider().frame(height: 16)

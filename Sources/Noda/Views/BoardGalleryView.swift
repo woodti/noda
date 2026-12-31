@@ -196,21 +196,76 @@ struct BoardGalleryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: 224, maximum: 280), spacing: 18)],
-                            spacing: 18
-                        ) {
-                            ForEach(visibleBoards) { summary in
-                                GalleryBoardCard(
-                                    summary: summary,
-                                    matchedHit: contentMatchesByBoard[summary.url.standardizedFileURL],
-                                    isCurrent: store.currentFileURL?.standardizedFileURL == summary.url.standardizedFileURL,
-                                    allFolders: allFlatFolders,
-                                    store: store
-                                )
+                        VStack(alignment: .leading, spacing: 18) {
+                            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text(L10n.t("从模板快速开始"))
+                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 24)
+
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 12) {
+                                            ForEach(BoardTemplate.library) { tpl in
+                                                let c = tpl.accentColor.rgba
+                                                let accent = Color(red: c.r, green: c.g, blue: c.b)
+                                                Button {
+                                                    store.insertBoardTemplate(tpl, asNewBoard: true)
+                                                } label: {
+                                                    VStack(alignment: .leading, spacing: 6) {
+                                                        HStack(spacing: 7) {
+                                                            Image(systemName: tpl.iconName)
+                                                                .font(.system(size: 13, weight: .semibold))
+                                                                .foregroundStyle(accent)
+                                                                .frame(width: 26, height: 26)
+                                                                .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                                            Text(tpl.localizedCategory)
+                                                                .font(.system(size: 10, weight: .medium))
+                                                                .foregroundStyle(.secondary)
+                                                            Spacer(minLength: 0)
+                                                        }
+                                                        Text(tpl.localizedName)
+                                                            .font(.system(size: 13, weight: .semibold))
+                                                            .foregroundStyle(.primary)
+                                                            .lineLimit(1)
+                                                        Text(tpl.localizedSubtitle)
+                                                            .font(.system(size: 11))
+                                                            .foregroundStyle(.secondary)
+                                                            .lineLimit(2)
+                                                            .multilineTextAlignment(.leading)
+                                                    }
+                                                    .padding(12)
+                                                    .frame(width: 204, height: 108, alignment: .topLeading)
+                                                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                            .strokeBorder(accent.opacity(0.28), lineWidth: 1)
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                        }
+                                        .padding(.horizontal, 24)
+                                    }
+                                }
                             }
+
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: 224, maximum: 280), spacing: 18)],
+                                spacing: 18
+                            ) {
+                                ForEach(visibleBoards) { summary in
+                                    GalleryBoardCard(
+                                        summary: summary,
+                                        matchedHit: contentMatchesByBoard[summary.url.standardizedFileURL],
+                                        isCurrent: store.currentFileURL?.standardizedFileURL == summary.url.standardizedFileURL,
+                                        allFolders: allFlatFolders,
+                                        store: store
+                                    )
+                                }
+                            }
+                            .padding(.horizontal, 24)
                         }
-                        .padding(.horizontal, 24)
                         .padding(.top, 10)
                         .padding(.bottom, 28)
                     }

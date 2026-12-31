@@ -339,6 +339,18 @@ public enum CanvasRenderer {
             return
         }
 
+        if element.kind == .card {
+            drawCardElement(element, in: document, strokeColor: strokeCG, overlay: overlay, context: context, darkCanvas: darkCanvas)
+            context.restoreGState()
+            return
+        }
+
+        if element.kind == .codeBlock {
+            drawCodeBlockElement(element, in: document, strokeColor: strokeCG, overlay: overlay, context: context, darkCanvas: darkCanvas)
+            context.restoreGState()
+            return
+        }
+
         if element.kind == .text {
             if !isInlineEditingText {
                 let effectiveTextColor = element.textColor.map {
@@ -773,6 +785,373 @@ public enum CanvasRenderer {
             context.strokePath()
             context.restoreGState()
         }
+    }
+
+    // MARK: - Collapsible Card & Syntax-Highlighted Code Block Rendering
+
+    private static let codeCommentRegex = try! NSRegularExpression(pattern: #"(//[^\n]*|#[^\n]*|--[^\n]*)"#)
+    private static let codeStringRegex = try! NSRegularExpression(pattern: #"("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"#)
+    private static let codeKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(let|var|func|struct|class|enum|protocol|extension|import|return|if|else|guard|switch|case|default|for|while|in|async|await|try|catch|throw|throws|public|private|internal|final|static|self|true|false|nil|def|from|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|ON|GROUP|BY|ORDER|LIMIT|CREATE|TABLE|INDEX|AND|OR|NOT|NULL|const|function|export|interface|type|fn|pub|impl|match|use)\b"#
+    )
+    private static let codeNumberRegex = try! NSRegularExpression(pattern: #"\b\d+(?:\.\d+)?\b"#)
+
+    private static func drawCardElement(
+        _ element: CanvasElement,
+        in document: BoardDocument,
+        strokeColor: CGColor,
+        overlay: CanvasRenderOverlay,
+        context: CGContext,
+        darkCanvas: Bool
+    ) {
+        let box = element.frame.standardized
+        let rect = box.cgRect
+        let corner = max(element.cornerRadius, 12.0)
+        let headerH = min(CanvasGeometryEngine.headerHeight(for: .card), box.height)
+        let outerPath = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
+
+        // Shadow + surface
+        context.saveGState()
+        context.setShadow(
+            offset: CGSize(width: 0, height: 5),
+            blur: 14,
+            color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: darkCanvas ? 0.45 : 0.10)
+        )
+        let surfaceCG = darkCanvas
+            ? CGColor(srgbRed: 0.118, green: 0.133, blue: 0.176, alpha: 1.0)
+            : CGColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)
+        context.setFillColor(surfaceCG)
+        context.addPath(outerPath)
+        context.fillPath()
+        context.restoreGState()
+
+        // Clip inside rounded card
+        context.saveGState()
+        context.addPath(outerPath)
+        context.clip()
+
+        // Header tint bar
+        let headerRect = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: headerH)
+        let tint = element.strokeColor.rgba
+        context.setFillColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: darkCanvas ? 0.22 : 0.11))
+        context.fill(headerRect)
+
+        // Header icon
+        var titleX = rect.minX + 12.0
+        if let iconName = element.iconName, !iconName.isEmpty {
+            let iconRect = CGRect(x: titleX, y: rect.minY + (headerH - 18) / 2, width: 18, height: 18)
+            drawIconBadge(iconName: iconName, in: iconRect, color: strokeColor, context: context)
+            titleX += 24.0
+        }
+
+        // Header title (skip only when editing header directly — checked via editingElementID + empty sentinel handled in NSView)
+        let titleText = (element.title?.isEmpty == false) ? element.title! : L10n.t("折叠卡片")
+        let titleRect = CGRect(x: titleX, y: rect.minY, width: max(rect.maxX - titleX - 38, 20), height: headerH)
+        drawText(
+            titleText,
+            in: titleRect,
+            fontSize: 14.0,
+            fontFamily: .sans,
+            color: darkCanvas ? CGColor(srgbRed: 0.94, green: 0.96, blue: 1.0, alpha: 1.0) : strokeColor,
+            style: .architectural,
+            alignment: .left,
+            verticalAlignment: .middle,
+            bold: true
+        )
+
+        // Right collapse chevron pill
+        if let btn = CanvasGeometryEngine.collapseButtonRect(for: element) {
+            let btnRect = btn.cgRect
+            let pillPath = CGPath(roundedRect: btnRect.insetBy(dx: 2, dy: 2), cornerWidth: 6, cornerHeight: 6, transform: nil)
+            context.setFillColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: darkCanvas ? 0.24 : 0.14))
+            context.addPath(pillPath)
+            context.fillPath()
+            let chevron = element.isCollapsed ? "▸" : "▾"
+            drawText(
+                chevron,
+                in: btnRect,
+                fontSize: 12,
+                fontFamily: .sans,
+                color: darkCanvas ? CGColor(srgbRed: 0.92, green: 0.94, blue: 0.98, alpha: 0.92) : strokeColor,
+                style: .architectural,
+                alignment: .center,
+                verticalAlignment: .middle,
+                bold: true
+            )
+        }
+
+        // Expanded body content
+        if !element.isCollapsed && box.height > headerH + 6 {
+            context.setStrokeColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: darkCanvas ? 0.26 : 0.18))
+            context.setLineWidth(1.0)
+            context.move(to: CGPoint(x: rect.minX, y: rect.minY + headerH))
+            context.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + headerH))
+            context.strokePath()
+
+            if overlay.editingElementID != element.id {
+                let bodyLines = element.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+                let startY = rect.minY + headerH + 10.0
+                let step = max(element.fontSize * 1.55, 22.0)
+                let normalColor = darkCanvas
+                    ? NSColor(srgbRed: 0.88, green: 0.91, blue: 0.96, alpha: 1.0)
+                    : NSColor(srgbRed: 0.14, green: 0.16, blue: 0.21, alpha: 1.0)
+                let mutedColor = darkCanvas
+                    ? NSColor(srgbRed: 0.56, green: 0.62, blue: 0.72, alpha: 1.0)
+                    : NSColor(srgbRed: 0.50, green: 0.55, blue: 0.62, alpha: 1.0)
+                let font = CanvasRenderCache.shared.font(size: element.fontSize, family: element.fontFamily, style: .architectural, bold: element.isBold)
+
+                for (idx, line) in bodyLines.enumerated() {
+                    let y = startY + Double(idx) * step
+                    if y > rect.maxY - 10 { break }
+
+                    if line.trimmingCharacters(in: .whitespaces) == "---" {
+                        context.setStrokeColor(CGColor(srgbRed: 0.5, green: 0.55, blue: 0.65, alpha: 0.25))
+                        context.setLineWidth(1.0)
+                        let midY = y + step * 0.45
+                        context.move(to: CGPoint(x: rect.minX + 12, y: midY))
+                        context.addLine(to: CGPoint(x: rect.maxX - 12, y: midY))
+                        context.strokePath()
+                        continue
+                    }
+
+                    let isChecked = line.hasPrefix("- [x] ") || line.hasPrefix("- [X] ")
+                    let isUnchecked = line.hasPrefix("- [ ] ")
+                    if isChecked || isUnchecked {
+                        let cbSize = 14.0
+                        let cbRect = CGRect(x: rect.minX + 13, y: y + (step - cbSize) / 2 - 1, width: cbSize, height: cbSize)
+                        let cbPath = CGPath(roundedRect: cbRect, cornerWidth: 4, cornerHeight: 4, transform: nil)
+                        if isChecked {
+                            context.setFillColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.92))
+                            context.addPath(cbPath)
+                            context.fillPath()
+                            context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+                            context.setLineWidth(1.8)
+                            context.setLineCap(.round)
+                            context.setLineJoin(.round)
+                            context.move(to: CGPoint(x: cbRect.minX + 3.2, y: cbRect.midY + 0.2))
+                            context.addLine(to: CGPoint(x: cbRect.minX + 5.8, y: cbRect.maxY - 3.6))
+                            context.addLine(to: CGPoint(x: cbRect.maxX - 3.0, y: cbRect.minY + 3.8))
+                            context.strokePath()
+                        } else {
+                            context.setStrokeColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.72))
+                            context.setLineWidth(1.4)
+                            context.addPath(cbPath)
+                            context.strokePath()
+                        }
+
+                        let label = String(line.dropFirst(6))
+                        var attrs: [NSAttributedString.Key: Any] = [
+                            .font: font,
+                            .foregroundColor: isChecked ? mutedColor : normalColor,
+                            .paragraphStyle: CanvasRenderCache.shared.paragraphStyle(for: .left)
+                        ]
+                        if isChecked {
+                            attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                        }
+                        let textRect = CGRect(x: rect.minX + 34, y: y + 1, width: max(rect.width - 46, 20), height: step)
+                        (label as NSString).draw(in: textRect, withAttributes: attrs)
+                    } else {
+                        let attrs: [NSAttributedString.Key: Any] = [
+                            .font: font,
+                            .foregroundColor: normalColor,
+                            .paragraphStyle: CanvasRenderCache.shared.paragraphStyle(for: .left)
+                        ]
+                        let textRect = CGRect(x: rect.minX + 13, y: y + 1, width: max(rect.width - 26, 20), height: step)
+                        (line as NSString).draw(in: textRect, withAttributes: attrs)
+                    }
+                }
+            }
+        }
+        context.restoreGState()
+
+        // Outer border
+        context.setStrokeColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: darkCanvas ? 0.65 : 0.45))
+        context.setLineWidth(1.3)
+        context.addPath(outerPath)
+        context.strokePath()
+    }
+
+    private static func drawCodeBlockElement(
+        _ element: CanvasElement,
+        in document: BoardDocument,
+        strokeColor: CGColor,
+        overlay: CanvasRenderOverlay,
+        context: CGContext,
+        darkCanvas: Bool
+    ) {
+        let box = element.frame.standardized
+        let rect = box.cgRect
+        let corner = max(element.cornerRadius, 12.0)
+        let headerH = min(CanvasGeometryEngine.headerHeight(for: .codeBlock), box.height)
+        let outerPath = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
+
+        // Dark IDE surface with subtle elevation
+        context.saveGState()
+        context.setShadow(
+            offset: CGSize(width: 0, height: 6),
+            blur: 16,
+            color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: darkCanvas ? 0.55 : 0.18)
+        )
+        let bgCG = darkCanvas
+            ? CGColor(srgbRed: 0.067, green: 0.078, blue: 0.110, alpha: 1.0)
+            : CGColor(srgbRed: 0.102, green: 0.114, blue: 0.149, alpha: 1.0)
+        context.setFillColor(bgCG)
+        context.addPath(outerPath)
+        context.fillPath()
+        context.restoreGState()
+
+        context.saveGState()
+        context.addPath(outerPath)
+        context.clip()
+
+        // Header strip
+        let headerRect = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: headerH)
+        context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.055))
+        context.fill(headerRect)
+
+        // 3 macOS window dots
+        let dots: [(Double, CGColor)] = [
+            (0, CGColor(srgbRed: 1.0, green: 0.373, blue: 0.337, alpha: 0.92)),
+            (14, CGColor(srgbRed: 1.0, green: 0.741, blue: 0.180, alpha: 0.92)),
+            (28, CGColor(srgbRed: 0.153, green: 0.788, blue: 0.247, alpha: 0.92)),
+        ]
+        for (dx, color) in dots {
+            context.setFillColor(color)
+            context.fillEllipse(in: CGRect(x: rect.minX + 13 + dx, y: rect.minY + (headerH - 9) / 2, width: 9, height: 9))
+        }
+
+        // Optional filename title
+        let titleText = element.title ?? ""
+        let lang = (element.codeLanguage?.isEmpty == false ? element.codeLanguage! : "swift").uppercased()
+        if !titleText.isEmpty {
+            let titleRect = CGRect(x: rect.minX + 64, y: rect.minY, width: max(rect.width - 170, 40), height: headerH)
+            drawText(
+                titleText,
+                in: titleRect,
+                fontSize: 12,
+                fontFamily: .mono,
+                color: CGColor(srgbRed: 0.85, green: 0.89, blue: 0.95, alpha: 0.92),
+                style: .architectural,
+                alignment: .left,
+                verticalAlignment: .middle,
+                bold: false
+            )
+        }
+
+        // Language pill badge
+        let badgeW = max(Double(lang.count) * 7.2 + 16, 44)
+        let badgeRect = CGRect(x: rect.maxX - 38 - badgeW, y: rect.minY + (headerH - 20) / 2, width: badgeW, height: 20)
+        let badgePath = CGPath(roundedRect: badgeRect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+        let tint = element.strokeColor.rgba
+        context.setFillColor(CGColor(srgbRed: max(tint.r, 0.35), green: max(tint.g, 0.45), blue: max(tint.b, 0.85), alpha: 0.22))
+        context.addPath(badgePath)
+        context.fillPath()
+        drawText(
+            lang,
+            in: badgeRect,
+            fontSize: 10.5,
+            fontFamily: .mono,
+            color: CGColor(srgbRed: 0.78, green: 0.86, blue: 1.0, alpha: 0.95),
+            style: .architectural,
+            alignment: .center,
+            verticalAlignment: .middle,
+            bold: true
+        )
+
+        // Collapse chevron button
+        if let btn = CanvasGeometryEngine.collapseButtonRect(for: element) {
+            let btnRect = btn.cgRect
+            drawText(
+                element.isCollapsed ? "▸" : "▾",
+                in: btnRect,
+                fontSize: 12,
+                fontFamily: .sans,
+                color: CGColor(srgbRed: 0.72, green: 0.77, blue: 0.86, alpha: 0.92),
+                style: .architectural,
+                alignment: .center,
+                verticalAlignment: .middle,
+                bold: true
+            )
+        }
+
+        // Expanded code body with line numbers & lightweight syntax highlighting
+        if !element.isCollapsed && box.height > headerH + 6 {
+            context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.08))
+            context.setLineWidth(1.0)
+            context.move(to: CGPoint(x: rect.minX, y: rect.minY + headerH))
+            context.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + headerH))
+            context.strokePath()
+
+            // Line-number gutter background
+            let gutterW = 34.0
+            context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.025))
+            context.fill(CGRect(x: rect.minX, y: rect.minY + headerH, width: gutterW, height: rect.height - headerH))
+
+            if overlay.editingElementID != element.id {
+                let codeFontSize = max(11.0, element.fontSize - 1.0)
+                let codeFont = CanvasRenderCache.shared.font(size: codeFontSize, family: .mono, style: .architectural, bold: false)
+                let numFont = CanvasRenderCache.shared.font(size: max(10.0, codeFontSize - 1.5), family: .mono, style: .architectural, bold: false)
+                let step = max(codeFontSize * 1.48, 19.0)
+                let startY = rect.minY + headerH + 10.0
+                let lines = element.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+                let numColor = NSColor(srgbRed: 0.42, green: 0.48, blue: 0.58, alpha: 1.0)
+
+                for (idx, line) in lines.enumerated() {
+                    let y = startY + Double(idx) * step
+                    if y > rect.maxY - 8 { break }
+
+                    let numRect = CGRect(x: rect.minX + 2, y: y + 1, width: gutterW - 8, height: step)
+                    ("\(idx + 1)" as NSString).draw(
+                        in: numRect,
+                        withAttributes: [
+                            .font: numFont,
+                            .foregroundColor: numColor,
+                            .paragraphStyle: CanvasRenderCache.shared.paragraphStyle(for: .right)
+                        ]
+                    )
+
+                    let attr = highlightedCodeLine(line, font: codeFont)
+                    let codeRect = CGRect(x: rect.minX + gutterW + 10, y: y, width: max(rect.width - gutterW - 22, 20), height: step)
+                    attr.draw(in: codeRect)
+                }
+            }
+        }
+        context.restoreGState()
+
+        // Outer border
+        context.setStrokeColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.40))
+        context.setLineWidth(1.2)
+        context.addPath(outerPath)
+        context.strokePath()
+    }
+
+    private static func highlightedCodeLine(_ line: String, font: NSFont) -> NSAttributedString {
+        let baseColor = NSColor(srgbRed: 0.89, green: 0.92, blue: 0.96, alpha: 1.0)
+        let keywordColor = NSColor(srgbRed: 0.78, green: 0.57, blue: 0.98, alpha: 1.0)
+        let stringColor = NSColor(srgbRed: 0.53, green: 0.85, blue: 0.60, alpha: 1.0)
+        let commentColor = NSColor(srgbRed: 0.48, green: 0.54, blue: 0.64, alpha: 1.0)
+        let numberColor = NSColor(srgbRed: 0.96, green: 0.72, blue: 0.44, alpha: 1.0)
+
+        let attr = NSMutableAttributedString(
+            string: line,
+            attributes: [.font: font, .foregroundColor: baseColor]
+        )
+        let range = NSRange(location: 0, length: (line as NSString).length)
+        if range.length == 0 { return attr }
+
+        for m in codeKeywordRegex.matches(in: line, range: range) {
+            attr.addAttribute(.foregroundColor, value: keywordColor, range: m.range)
+        }
+        for m in codeNumberRegex.matches(in: line, range: range) {
+            attr.addAttribute(.foregroundColor, value: numberColor, range: m.range)
+        }
+        for m in codeStringRegex.matches(in: line, range: range) {
+            attr.addAttribute(.foregroundColor, value: stringColor, range: m.range)
+        }
+        for m in codeCommentRegex.matches(in: line, range: range) {
+            attr.addAttribute(.foregroundColor, value: commentColor, range: m.range)
+        }
+        return attr
     }
 
     private static func drawCollapsedBadge(count: Int, for element: CanvasElement, in document: BoardDocument, context: CGContext, darkCanvas: Bool) {

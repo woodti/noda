@@ -162,7 +162,7 @@ public struct BoardSearchIndex: Sendable {
                 let roleName = el.semanticRole?.chineseName ?? ""
                 let roleRaw = el.semanticRole?.rawValue ?? ""
 
-                let hasContent = !el.text.isEmpty || !el.notes.isEmpty || !cells.isEmpty || !el.tags.isEmpty || !roleName.isEmpty
+                let hasContent = !el.text.isEmpty || !(el.title ?? "").isEmpty || !(el.codeLanguage ?? "").isEmpty || !el.notes.isEmpty || !cells.isEmpty || !el.tags.isEmpty || !roleName.isEmpty
                 guard hasContent else { continue }
 
                 let cat: SearchResultCategory
@@ -174,12 +174,18 @@ public struct BoardSearchIndex: Sendable {
                     cat = .table; badge = L10n.t("表格")
                 case .stickyNote:
                     cat = .note; badge = L10n.t("便签")
+                case .card:
+                    cat = .note; badge = L10n.t("折叠卡片")
+                case .codeBlock:
+                    cat = .node; badge = L10n.t("代码块")
                 default:
                     cat = !el.notes.isEmpty && el.text.isEmpty ? .note : .node
                     badge = el.kind.chineseName
                 }
 
                 let combined = [
+                    el.title ?? "",
+                    el.codeLanguage ?? "",
                     el.text,
                     cells.joined(separator: " "),
                     el.notes,
@@ -190,6 +196,12 @@ public struct BoardSearchIndex: Sendable {
                 ].filter { !$0.isEmpty }.joined(separator: " ")
 
                 let py = PinyinHelper.pinyinForms(for: combined)
+                let primaryDisplay: String = {
+                    if let t = el.title, !t.isEmpty {
+                        return el.text.isEmpty ? t : "\(t) — \(el.text)"
+                    }
+                    return el.text
+                }()
                 entries.append(
                     Entry(
                         boardID: document.id,
@@ -203,7 +215,7 @@ public struct BoardSearchIndex: Sendable {
                         elementKind: el.kind,
                         category: cat,
                         badge: badge,
-                        primaryText: el.text,
+                        primaryText: primaryDisplay,
                         notesText: el.notes,
                         tableCells: cells,
                         tags: el.tags,

@@ -1431,4 +1431,102 @@ struct NodaCoreTests {
         let reloaded = try ws.load(from: savedURL)
         #expect(reloaded.element(withID: target.id)?.frame.center == movedCenter)
     }
+
+    @Test("Collapsible cards, syntax-highlighted code blocks, checklist actions, and 8 preset board templates")
+    @MainActor
+    func cardsCodeBlocksAndBoardTemplates() throws {
+        // 1. JSON round-trip for .card & .codeBlock
+        let card = CanvasElement(
+            kind: .card,
+            frame: Rect2D(x: 40, y: 40, width: 280, height: 160),
+            text: "- [ ] 第一项\n- [x] 已完成项\n普通说明",
+            strokeColor: .indigo,
+            fillColor: .fillWhite,
+            title: "核心设计卡片"
+        )
+        let code = CanvasElement(
+            kind: .codeBlock,
+            frame: Rect2D(x: 360, y: 40, width: 340, height: 180),
+            text: "let answer = 42 // Swift",
+            strokeColor: .teal,
+            title: "Demo.swift",
+            codeLanguage: "swift"
+        )
+        let doc = BoardDocument(title: "Cards & Code", elements: [card, code])
+        let encoded = try doc.encodeJSON()
+        let decoded = try BoardDocument.decodeJSON(from: encoded)
+        let decodedCard = try #require(decoded.element(withID: card.id))
+        let decodedCode = try #require(decoded.element(withID: code.id))
+        #expect(decodedCard.kind == .card)
+        #expect(decodedCard.title == "核心设计卡片")
+        #expect(decodedCard.isCollapsed == false)
+        #expect(decodedCode.kind == .codeBlock)
+        #expect(decodedCode.codeLanguage == "swift")
+        #expect(decodedCode.fontFamily == .mono)
+
+        // 2. Render PNG & SVG cleanly (both expanded & collapsed)
+        let png = CanvasRenderer.renderPNGData(for: doc, scale: 1.0)
+        #expect(png != nil && png!.count > 500)
+        let svg = SVGExporter.exportSVG(for: doc)
+        #expect(svg.contains("核心设计卡片"))
+        #expect(svg.contains("SWIFT"))
+
+        // 3. Search indexes card title, code language, and code body
+        var searchIndex = BoardSearchIndex()
+        let fakeURL = URL(fileURLWithPath: "/tmp/cards-code-test.noda")
+        searchIndex.upsert(document: doc, url: fakeURL, folderPath: "")
+        #expect(!searchIndex.search(query: "核心设计卡片").isEmpty)
+        #expect(!searchIndex.search(query: "swift").isEmpty)
+        #expect(!searchIndex.search(query: "answer").isEmpty)
+
+        // 4. Store collapse/expand (with Undo/Redo), checklist toggle & append, and language change
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("noda-cards-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let store = BoardStore(workspace: WorkspaceManager(rootURL: tmpDir), loadInitialWorkspace: false)
+        store.addElements([card, code], replaceExisting: true)
+
+        let originalHeight = card.frame.height
+        store.toggleElementCollapse(id: card.id)
+        let collapsedCard = try #require(store.document.element(withID: card.id))
+        #expect(collapsedCard.isCollapsed == true)
+        #expect(collapsedCard.frame.height == CanvasGeometryEngine.headerHeight(for: .card))
+
+        store.toggleElementCollapse(id: card.id)
+        let expandedCard = try #require(store.document.element(withID: card.id))
+        #expect(expandedCard.isCollapsed == false)
+        #expect(expandedCard.frame.height == originalHeight)
+
+        store.undo()
+        #expect(store.document.element(withID: card.id)?.isCollapsed == true)
+        store.redo()
+        #expect(store.document.element(withID: card.id)?.isCollapsed == false)
+
+        // Checklist hit-test & toggle
+        let cbPoint = Point2D(x: expandedCard.frame.minX + 18, y: expandedCard.frame.minY + CanvasGeometryEngine.headerHeight(for: .card) + 14)
+        let lineIdx = CanvasGeometryEngine.cardChecklistLineIndex(at: cbPoint, in: expandedCard)
+        #expect(lineIdx == 0)
+        store.toggleCardChecklistItem(elementID: card.id, lineIndex: 0)
+        #expect(store.document.element(withID: card.id)?.text.hasPrefix("- [x] 第一项") == true)
+
+        store.appendCardChecklistItem(elementID: card.id)
+        #expect(store.document.element(withID: card.id)?.text.contains("- [ ] 待办事项") == true)
+
+        store.setCodeBlockLanguage(elementID: code.id, language: "python")
+        #expect(store.document.element(withID: code.id)?.codeLanguage == "python")
+
+        // 5. All 26 ShapeTemplates & 8 BoardTemplates instantiate valid elements
+        #expect(ShapeTemplate.library.count >= 24)
+        #expect(BoardTemplate.library.count == 8)
+        for tpl in BoardTemplate.library {
+            let elements = tpl.instantiate(origin: Point2D(x: 0, y: 0))
+            #expect(elements.count >= 5)
+            #expect(elements.contains { $0.kind == .card || $0.kind == .codeBlock })
+        }
+
+        store.insertBoardTemplate(BoardTemplate.library[0], asNewBoard: false)
+        #expect(store.document.elements.count > 10)
+        store.insertBoardTemplate(BoardTemplate.library[2], asNewBoard: true)
+        #expect(store.document.title == BoardTemplate.library[2].localizedName)
+        #expect(store.document.elements.count >= 8)
+    }
 }

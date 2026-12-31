@@ -68,6 +68,88 @@ public enum SVGExporter {
                         fill, stroke, element.strokeWidth, element.opacity, dash
                     )
                 )
+            case .card:
+                let headerH = min(40.0, box.height)
+                let cardTitle = escapeXML(element.title ?? L10n.t("折叠卡片"))
+                let chevron = element.isCollapsed ? "▸" : "▾"
+                lines.append(
+                    String(
+                        format: ##"  <rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" fill="#FFFFFF" stroke="%@" stroke-width="1.3"/>"##,
+                        box.x, box.y, box.width, box.height, stroke
+                    )
+                )
+                lines.append(
+                    String(
+                        format: #"  <rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" fill="%@" opacity="0.14"/>"#,
+                        box.x, box.y, box.width, headerH, stroke
+                    )
+                )
+                lines.append(
+                    String(
+                        format: #"  <text x="%.1f" y="%.1f" dominant-baseline="central" font-family="-apple-system, sans-serif" font-size="14" font-weight="600" fill="%@">%@</text>"#,
+                        box.x + 14, box.y + headerH / 2, stroke, cardTitle
+                    )
+                )
+                lines.append(
+                    String(
+                        format: #"  <text x="%.1f" y="%.1f" text-anchor="end" dominant-baseline="central" font-family="-apple-system, sans-serif" font-size="12" fill="%@" opacity="0.7">%@</text>"#,
+                        box.maxX - 14, box.y + headerH / 2, stroke, chevron
+                    )
+                )
+                if !element.isCollapsed && box.height > headerH + 6 {
+                    lines.append(String(format: #"  <line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%@" stroke-opacity="0.18"/>"#, box.minX, box.minY + headerH, box.maxX, box.minY + headerH, stroke))
+                    let bodyLines = element.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+                    var y = box.minY + headerH + 20
+                    let step = max(element.fontSize * 1.55, 22)
+                    for raw in bodyLines {
+                        if y > box.maxY - 8 { break }
+                        let display: String
+                        if raw.hasPrefix("- [x] ") || raw.hasPrefix("- [X] ") {
+                            display = "☑ " + String(raw.dropFirst(6))
+                        } else if raw.hasPrefix("- [ ] ") {
+                            display = "☐ " + String(raw.dropFirst(6))
+                        } else {
+                            display = raw
+                        }
+                        lines.append(String(format: ##"  <text x="%.1f" y="%.1f" dominant-baseline="central" font-family="-apple-system, sans-serif" font-size="%.1f" fill="#22252E">%@</text>"##, box.x + 14, y, element.fontSize, escapeXML(display)))
+                        y += step
+                    }
+                }
+            case .codeBlock:
+                let headerH = min(38.0, box.height)
+                let lang = escapeXML((element.codeLanguage ?? "swift").uppercased())
+                let codeTitle = escapeXML(element.title ?? "")
+                let chevron = element.isCollapsed ? "▸" : "▾"
+                lines.append(
+                    String(
+                        format: ##"  <rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" fill="#1A1D26" stroke="%@" stroke-opacity="0.45" stroke-width="1.2"/>"##,
+                        box.x, box.y, box.width, box.height, stroke
+                    )
+                )
+                lines.append(
+                    String(
+                        format: ##"  <text x="%.1f" y="%.1f" dominant-baseline="central" font-family="ui-monospace, monospace" font-size="11.5" fill="#CBD5E1">%@%@</text>"##,
+                        box.x + 56, box.y + headerH / 2, codeTitle.isEmpty ? "" : "\(codeTitle) · ", lang
+                    )
+                )
+                lines.append(
+                    String(
+                        format: ##"  <text x="%.1f" y="%.1f" text-anchor="end" dominant-baseline="central" font-family="-apple-system, sans-serif" font-size="12" fill="#94A3B8">%@</text>"##,
+                        box.maxX - 14, box.y + headerH / 2, chevron
+                    )
+                )
+                if !element.isCollapsed && box.height > headerH + 6 {
+                    lines.append(String(format: ##"  <line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#FFFFFF" stroke-opacity="0.1"/>"##, box.minX, box.minY + headerH, box.maxX, box.minY + headerH))
+                    let codeLines = element.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+                    var y = box.minY + headerH + 20
+                    let step = max(element.fontSize * 1.48, 20)
+                    for (idx, line) in codeLines.enumerated() {
+                        if y > box.maxY - 8 { break }
+                        lines.append(String(format: ##"  <text x="%.1f" y="%.1f" text-anchor="end" dominant-baseline="central" font-family="ui-monospace, monospace" font-size="11" fill="#64748B">%d</text>"##, box.x + 28, y, idx + 1))
+                        lines.append(String(format: ##"  <text x="%.1f" y="%.1f" dominant-baseline="central" font-family="ui-monospace, monospace" font-size="%.1f" fill="#E2E8F0">%@</text>"##, box.x + 40, y, element.fontSize - 1, escapeXML(line)))
+                        y += step
+                    }
+                }
             case .table:
                 let table = element.tableData ?? TableData()
                 let rCount = max(table.rowCount, 1)

@@ -11,6 +11,8 @@ struct WorkspaceSidebarView: View {
     @State private var collapsedProjectIDs: Set<String> = []
     @State private var expandedBoardPaths: Set<String> = []
     @State private var manuallyCollapsedBoardPaths: Set<String> = []
+    @State private var libraryMode: Int = 0
+    @State private var librarySearchText: String = ""
 
     private var allFlatFolders: [BoardFolder] {
         store.cachedFlatFolders
@@ -460,59 +462,168 @@ struct WorkspaceSidebarView: View {
         }
     }
 
-    // MARK: - Tab 2: Architecture & Diagram Shape Library
+    // MARK: - Tab 2: Architecture, Smart Cards & Preset Board Templates
 
     private var shapesTabContent: some View {
-        let grouped = Dictionary(grouping: ShapeTemplate.library, by: \.category)
-        let order = ["架构组件", "数据与中间件", "AI & 工作流", "标注与分组"]
+        let q = librarySearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filteredShapes = ShapeTemplate.library.filter { tpl in
+            guard !q.isEmpty else { return true }
+            return tpl.localizedName.lowercased().contains(q)
+                || tpl.localizedCategory.lowercased().contains(q)
+                || tpl.tags.contains { $0.lowercased().contains(q) }
+        }
+        let grouped = Dictionary(grouping: filteredShapes, by: \.category)
+        let filteredBoards = BoardTemplate.library.filter { tpl in
+            guard !q.isEmpty else { return true }
+            return tpl.localizedName.lowercased().contains(q)
+                || tpl.localizedSubtitle.lowercased().contains(q)
+                || tpl.localizedCategory.lowercased().contains(q)
+        }
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.t("点击组件即可插入到画布中心"))
-                    .font(.system(size: 10.5))
+        return VStack(spacing: 0) {
+            Picker("", selection: $libraryMode) {
+                Text(L10n.t("组件")).tag(0)
+                Text(L10n.t("整板模板")).tag(1)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 2)
+                TextField(L10n.t("过滤组件或模板…"), text: $librarySearchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                if !librarySearchText.isEmpty {
+                    Button { librarySearchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
 
-                ForEach(order, id: \.self) { category in
-                    if let items = grouped[category] {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.t(category))
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.secondary)
+            ScrollView {
+                if libraryMode == 0 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(L10n.t("点击组件即可插入到画布中心"))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 2)
 
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                                ForEach(items) { tpl in
-                                    Button {
-                                        store.insertTemplate(tpl)
-                                    } label: {
-                                        VStack(spacing: 5) {
-                                            let sc = tpl.strokeColor.rgba
-                                            Image(systemName: tpl.iconName)
-                                                .font(.system(size: 15, weight: .medium))
-                                                .foregroundStyle(Color(red: sc.r, green: sc.g, blue: sc.b))
-                                                .frame(height: 20)
-                                            Text(tpl.localizedName)
-                                                .font(.system(size: 10.5, weight: .medium))
-                                                .lineLimit(1)
-                                                .minimumScaleFactor(0.8)
+                        ForEach(ShapeTemplate.categoryOrder, id: \.self) { category in
+                            if let items = grouped[category], !items.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(L10n.t(category))
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+
+                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                                        ForEach(items) { tpl in
+                                            Button {
+                                                store.insertTemplate(tpl)
+                                            } label: {
+                                                VStack(spacing: 5) {
+                                                    let sc = tpl.strokeColor.rgba
+                                                    Image(systemName: tpl.iconName)
+                                                        .font(.system(size: 15, weight: .medium))
+                                                        .foregroundStyle(Color(red: sc.r, green: sc.g, blue: sc.b))
+                                                        .frame(height: 20)
+                                                    Text(tpl.localizedName)
+                                                        .font(.system(size: 10.5, weight: .medium))
+                                                        .lineLimit(1)
+                                                        .minimumScaleFactor(0.75)
+                                                }
+                                                .frame(maxWidth: .infinity)
+                                                .padding(.vertical, 8)
+                                                .padding(.horizontal, 4)
+                                                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+                                                )
+                                            }
+                                            .buttonStyle(.plain)
                                         }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
-                                        .padding(.horizontal, 4)
-                                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
-                                        )
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
+                } else {
+                    LazyVStack(spacing: 8) {
+                        ForEach(filteredBoards) { tpl in
+                            let c = tpl.accentColor.rgba
+                            let accent = Color(red: c.r, green: c.g, blue: c.b)
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: tpl.iconName)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(accent)
+                                        .frame(width: 28, height: 28)
+                                        .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(tpl.localizedName)
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .lineLimit(1)
+                                        Text(tpl.localizedCategory)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                Text(tpl.localizedSubtitle)
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                HStack(spacing: 6) {
+                                    Button {
+                                        store.insertBoardTemplate(tpl, asNewBoard: false)
+                                    } label: {
+                                        Text(L10n.t("插入当前"))
+                                            .font(.system(size: 10.5, weight: .medium))
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 4)
+                                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button {
+                                        store.insertBoardTemplate(tpl, asNewBoard: true)
+                                    } label: {
+                                        Text(L10n.t("新建画板"))
+                                            .font(.system(size: 10.5, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 4)
+                                            .background(accent, in: RoundedRectangle(cornerRadius: 6))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(9)
+                            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(accent.opacity(0.22), lineWidth: 0.9)
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
                 }
             }
-            .padding(10)
         }
     }
 

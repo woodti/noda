@@ -438,6 +438,53 @@ public enum CanvasGeometryEngine {
         return Rect2D(x: box.maxX + 6 / max(zoom, 0.5), y: box.minY + 12, width: w, height: max(box.height - 24, 40))
     }
 
+    // MARK: - Collapsible Card & Code Block Hit-Testing
+
+    public static func headerHeight(for kind: ElementKind) -> Double {
+        switch kind {
+        case .card: return 40.0
+        case .codeBlock: return 38.0
+        default: return 0.0
+        }
+    }
+
+    public static func headerRect(for element: CanvasElement) -> Rect2D? {
+        let h = headerHeight(for: element.kind)
+        guard h > 0 else { return nil }
+        let box = element.frame.standardized
+        return Rect2D(x: box.x, y: box.y, width: box.width, height: min(h, box.height))
+    }
+
+    public static func collapseButtonRect(for element: CanvasElement) -> Rect2D? {
+        guard let header = headerRect(for: element) else { return nil }
+        let btnSize = min(28.0, header.height - 6.0)
+        return Rect2D(
+            x: header.maxX - btnSize - 6.0,
+            y: header.y + (header.height - btnSize) / 2.0,
+            width: btnSize,
+            height: btnSize
+        )
+    }
+
+    /// Returns the 0-based line index if `point` hits a checklist checkbox (`- [ ] ` / `- [x] `) inside an expanded `.card`.
+    public static func cardChecklistLineIndex(at point: Point2D, in element: CanvasElement) -> Int? {
+        guard element.kind == .card, !element.isCollapsed else { return nil }
+        let box = element.frame.standardized
+        let headerH = headerHeight(for: .card)
+        guard point.x >= box.minX + 6 && point.x <= box.minX + 36 else { return nil }
+        let startY = box.minY + headerH + 10.0
+        guard point.y >= startY && point.y <= box.maxY - 6.0 else { return nil }
+        let step = max(element.fontSize * 1.55, 22.0)
+        let lineIndex = Int((point.y - startY) / step)
+        let lines = element.text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.indices.contains(lineIndex) else { return nil }
+        let line = lines[lineIndex]
+        if line.hasPrefix("- [ ] ") || line.hasPrefix("- [x] ") || line.hasPrefix("- [X] ") {
+            return lineIndex
+        }
+        return nil
+    }
+
     private static func distanceToPolyline(point: Point2D, polyline: [Point2D]) -> Double {
         guard polyline.count >= 2 else {
             return polyline.first?.distance(to: point) ?? .greatestFiniteMagnitude

@@ -61,6 +61,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
     private var inlineTextView: NSTextView?
     private var editingElementID: UUID?
     private var editingTableCell: (row: Int, col: Int)?
+    private var editingCardHeader = false
     private var trackingArea: NSTrackingArea?
     private var lastRightClickWorld: Point2D = .zero
     private var commitObserver: NSObjectProtocol?
@@ -144,7 +145,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             hoveredID: hoveredElementID,
             hoveredPort: hoveredPort,
             snapTargetBinding: snapTargetBinding,
-            editingElementID: editingElementID,
+            editingElementID: editingCardHeader ? nil : editingElementID,
             editingTableCell: editingTableCell,
             selectedTableCell: selectedTableCell,
             liveDimensionBadge: liveDimensionBadge,
@@ -226,6 +227,12 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                     addMenuItem(menu, L10n.t("＋ 添加列"), #selector(contextTableAddCol))
                     addMenuItem(menu, L10n.t("复制为 Markdown 表格"), #selector(contextTableExportMD))
                     menu.addItem(.separator())
+                } else if el.kind == .card || el.kind == .codeBlock {
+                    addMenuItem(menu, el.isCollapsed ? L10n.t("展开卡片") : L10n.t("收起卡片"), #selector(contextToggleCardCollapse))
+                    if el.kind == .card {
+                        addMenuItem(menu, L10n.t("＋ 添加清单项"), #selector(contextCardAddChecklistItem))
+                    }
+                    menu.addItem(.separator())
                 }
 
                 if el.kind != .image && el.kind != .table {
@@ -301,6 +308,12 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
     }
     @objc private func contextTableExportMD() {
         if let id = store.selectedIDs.first { store.exportTableMarkdown(elementID: id) }
+    }
+    @objc private func contextToggleCardCollapse() {
+        if let id = store.selectedIDs.first { store.toggleElementCollapse(id: id) }
+    }
+    @objc private func contextCardAddChecklistItem() {
+        if let id = store.selectedIDs.first { store.appendCardChecklistItem(elementID: id) }
     }
     @objc private func contextAddMindMapHere() {
         if let rootID = store.insertMindMap(at: lastRightClickWorld) {
@@ -380,6 +393,18 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         for el in store.document.elements where el.kind == .mindMapNode {
             let pt = CanvasGeometryEngine.mindMapQuickAddPosition(for: el, in: store.document.elements)
             if world.distance(to: pt) <= 13.0 / max(zoom, 0.5) {
+                NSCursor.pointingHand.set()
+                return
+            }
+        }
+
+        // Check Card / CodeBlock collapse button and checklist checkbox
+        for el in store.document.elements where el.kind == .card || el.kind == .codeBlock {
+            if let btn = CanvasGeometryEngine.collapseButtonRect(for: el), btn.contains(world) {
+                NSCursor.pointingHand.set()
+                return
+            }
+            if el.kind == .card, CanvasGeometryEngine.cardChecklistLineIndex(at: world, in: el) != nil {
                 NSCursor.pointingHand.set()
                 return
             }
@@ -539,6 +564,24 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                 }
             }
 
+            // 0b. Single-click collapse chevron or checklist checkbox on Cards & Code Blocks
+            if event.clickCount == 1 {
+                for el in store.document.elements.reversed() where el.kind == .card || el.kind == .codeBlock {
+                    if let btn = CanvasGeometryEngine.collapseButtonRect(for: el), btn.contains(world) {
+                        store.selectedIDs = [el.id]
+                        store.toggleElementCollapse(id: el.id)
+                        needsDisplay = true
+                        return
+                    }
+                    if el.kind == .card, let lineIdx = CanvasGeometryEngine.cardChecklistLineIndex(at: world, in: el) {
+                        store.selectedIDs = [el.id]
+                        store.toggleCardChecklistItem(elementID: el.id, lineIndex: lineIdx)
+                        needsDisplay = true
+                        return
+                    }
+                }
+            }
+
             // 1. Check drag-out from any glowing anchor port -> instant bound arrow (Draw.io / Excalidraw magic!)
             if let port = hoveredPort, let sourceEl = store.document.element(withID: port.elementID) {
                 let anchorPt = sourceEl.anchorPoint(for: port.side)
@@ -590,6 +633,15 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
                     if hit.kind == .table, let cell = CanvasGeometryEngine.tableCellAt(point: world, in: hit) {
                         selectedTableCell = (hit.id, cell.row, cell.col)
                         beginInlineEditing(for: hit.id, tableCell: cell)
+                    } else if hit.kind == .card || hit.kind == .codeBlock {
+                        if let header = CanvasGeometryEngine.headerRect(for: hit), header.contains(world) {
+                            beginInlineEditing(for: hit.id, cardHeader: true)
+                        } else {
+                            if hit.isCollapsed {
+                                store.toggleElementCollapse(id: hit.id)
+                            }
+                            beginInlineEditing(for: hit.id, cardHeader: false)
+                        }
                     } else {
                         beginInlineEditing(for: hit.id)
                     }
@@ -1229,6 +1281,10 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         let textCG: CGColor
         if editingTableCell != nil {
             textCG = NSColor.labelColor.cgColor
+        } else if element.kind == .codeBlock {
+            textCG = NSColor(srgbRed: 0.90, green: 0.93, blue: 0.97, alpha: 1.0).cgColor
+        } else if element.kind == .card {
+            textCG = darkCanvas ? NSColor(srgbRed: 0.92, green: 0.94, blue: 0.98, alpha: 1.0).cgColor : NSColor(srgbRed: 0.14, green: 0.16, blue: 0.21, alpha: 1.0).cgColor
         } else if darkCanvas && filledLightCard && baseTextColor.hex == CanvasColor.ink.hex {
             textCG = CanvasColor.ink.cgColor(darkCanvas: false)
         } else if darkCanvas && !filledLightCard {
@@ -1257,22 +1313,28 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         updateInlineEditorFrame()
     }
 
-    private func beginInlineEditing(for elementID: UUID, tableCell: (row: Int, col: Int)? = nil) {
+    private func beginInlineEditing(for elementID: UUID, tableCell: (row: Int, col: Int)? = nil, cardHeader: Bool = false) {
         guard let element = store.document.element(withID: elementID) else { return }
         commitInlineEditing()
 
         editingElementID = elementID
         editingTableCell = tableCell
+        editingCardHeader = cardHeader
         store.editingElementID = elementID
 
-        let screenRect = editorScreenRect(for: element, tableCell: tableCell)
+        let screenRect = editorScreenRect(for: element, tableCell: tableCell, cardHeader: cardHeader)
 
         let scroll = NSScrollView(frame: screenRect)
         scroll.hasVerticalScroller = false
         scroll.hasHorizontalScroller = false
         scroll.borderType = .noBorder
-        scroll.drawsBackground = (tableCell != nil || element.kind.isConnector || element.kind == .text)
-        if element.kind == .text {
+        let isCardLikeBody = !cardHeader && (element.kind == .card || element.kind == .codeBlock)
+        scroll.drawsBackground = (tableCell != nil || element.kind.isConnector || element.kind == .text || cardHeader || isCardLikeBody)
+        if element.kind == .codeBlock {
+            scroll.backgroundColor = NSColor(srgbRed: 0.10, green: 0.11, blue: 0.15, alpha: 0.98)
+        } else if element.kind == .card {
+            scroll.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.98)
+        } else if element.kind == .text {
             scroll.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.05)
         } else if tableCell != nil || element.kind.isConnector {
             scroll.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.95)
@@ -1280,8 +1342,8 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             scroll.backgroundColor = .clear
         }
         scroll.wantsLayer = true
-        scroll.layer?.cornerRadius = tableCell != nil ? 4 : 8
-        if tableCell != nil || element.kind == .text || element.kind.isConnector {
+        scroll.layer?.cornerRadius = (tableCell != nil || cardHeader) ? 6 : 8
+        if tableCell != nil || element.kind == .text || element.kind.isConnector || cardHeader || isCardLikeBody {
             scroll.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.75).cgColor
             scroll.layer?.borderWidth = 1.4
         }
@@ -1291,6 +1353,9 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         if let cell = tableCell {
             textView.string = element.tableData?.cell(row: cell.row, col: cell.col) ?? ""
             textView.alignment = cell.row == 0 ? .center : .left
+        } else if cardHeader {
+            textView.string = element.title ?? ""
+            textView.alignment = .left
         } else {
             textView.string = element.text
         }
@@ -1314,10 +1379,16 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         needsDisplay = true
     }
 
-    private func editorScreenRect(for element: CanvasElement, tableCell: (row: Int, col: Int)? = nil) -> NSRect {
+    private func editorScreenRect(for element: CanvasElement, tableCell: (row: Int, col: Int)? = nil, cardHeader: Bool = false) -> NSRect {
         let box: Rect2D
         if let cell = tableCell, element.kind == .table {
             box = CanvasGeometryEngine.tableCellRect(for: element, row: cell.row, col: cell.col)
+        } else if cardHeader, let header = CanvasGeometryEngine.headerRect(for: element) {
+            box = Rect2D(x: header.x + 8, y: header.y + 4, width: max(header.width - 48, 80), height: max(header.height - 8, 28))
+        } else if element.kind == .card || element.kind == .codeBlock {
+            let hh = CanvasGeometryEngine.headerHeight(for: element.kind)
+            let std = element.boundingBox
+            box = Rect2D(x: std.x + 6, y: std.y + hh + 4, width: max(std.width - 12, 120), height: max(std.height - hh - 8, 60))
         } else if element.kind.isConnector {
             let pts = CanvasGeometryEngine.resolvedConnectorPoints(for: element, in: store.document)
             let mid = (pts.first != nil && pts.last != nil)
@@ -1333,7 +1404,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
             x: tl.x,
             y: tl.y,
             width: max(br.x - tl.x, tableCell != nil ? 76 : 120),
-            height: max(br.y - tl.y, tableCell != nil ? 30 : 38)
+            height: max(br.y - tl.y, (tableCell != nil || cardHeader) ? 30 : 38)
         )
     }
 
@@ -1341,7 +1412,7 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         guard let id = editingElementID,
               let el = store.document.element(withID: id),
               let scroll = inlineEditorScrollView else { return }
-        scroll.frame = editorScreenRect(for: el, tableCell: editingTableCell)
+        scroll.frame = editorScreenRect(for: el, tableCell: editingTableCell, cardHeader: editingCardHeader)
     }
 
     func textDidEndEditing(_ notification: Notification) {
@@ -1428,16 +1499,25 @@ final class NodaCanvasNSView: NSView, NSTextViewDelegate {
         guard let id = editingElementID, let textView = inlineTextView else { return }
         let updatedText = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         let activeCell = editingTableCell
+        let wasHeader = editingCardHeader
 
         inlineEditorScrollView?.removeFromSuperview()
         inlineEditorScrollView = nil
         inlineTextView = nil
         editingElementID = nil
         editingTableCell = nil
+        editingCardHeader = false
         store.editingElementID = nil
 
         if let cell = activeCell {
             store.updateTableCell(elementID: id, row: cell.row, col: cell.col, value: updatedText)
+        } else if wasHeader, let el = store.document.element(withID: id) {
+            if el.title != updatedText {
+                store.updateElement(id: id, recordUndo: true) { item in
+                    item.title = updatedText
+                }
+                store.scheduleAutoSave()
+            }
         } else if let el = store.document.element(withID: id) {
             if el.kind == .text && updatedText.isEmpty {
                 store.selectedIDs = [id]

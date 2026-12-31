@@ -37,6 +37,8 @@ public enum ElementKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case image
     case mindMapNode
     case table
+    case card
+    case codeBlock
 
     public var id: String { rawValue }
 
@@ -46,7 +48,7 @@ public enum ElementKind: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var isClosedShape: Bool {
         switch self {
-        case .rectangle, .roundedRectangle, .ellipse, .diamond, .database, .stickyNote, .frame, .image, .mindMapNode, .table:
+        case .rectangle, .roundedRectangle, .ellipse, .diamond, .database, .stickyNote, .frame, .image, .mindMapNode, .table, .card, .codeBlock:
             return true
         case .text, .arrow, .line, .freehand:
             return false
@@ -69,6 +71,8 @@ public enum ElementKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .image: return "Image"
         case .mindMapNode: return "Mind Map Node"
         case .table: return "Table"
+        case .card: return "Card"
+        case .codeBlock: return "Code Block"
         }
     }
 
@@ -88,6 +92,8 @@ public enum ElementKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .image: return L10n.t("图片")
         case .mindMapNode: return L10n.t("思维导图节点")
         case .table: return L10n.t("表格")
+        case .card: return L10n.t("折叠卡片")
+        case .codeBlock: return L10n.t("代码块")
         }
     }
 }
@@ -370,6 +376,12 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
     public var mindMapLevel: Int
     public var isMindMapCollapsed: Bool
     public var mindMapLayout: MindMapLayoutStyle?
+    /// Optional header title for `.card` / `.codeBlock` elements.
+    public var title: String?
+    /// Syntax language identifier for `.codeBlock` elements (e.g. `"swift"`, `"json"`, `"sql"`).
+    public var codeLanguage: String?
+    /// Whether `.card` or `.codeBlock` is collapsed to its header bar.
+    public var isCollapsed: Bool
 
     public init(
         id: UUID = UUID(),
@@ -415,7 +427,10 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         mindMapParentID: UUID? = nil,
         mindMapLevel: Int = 0,
         isMindMapCollapsed: Bool = false,
-        mindMapLayout: MindMapLayoutStyle? = nil
+        mindMapLayout: MindMapLayoutStyle? = nil,
+        title: String? = nil,
+        codeLanguage: String? = nil,
+        isCollapsed: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -424,9 +439,9 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         self.text = text
         self.fontSize = fontSize
         self.isBold = isBold
-        self.fontFamily = fontFamily
-        self.textAlignment = (kind == .text || kind == .frame) ? .left : textAlignment
-        self.textVerticalAlignment = textVerticalAlignment
+        self.fontFamily = (kind == .codeBlock && fontFamily == .auto) ? .mono : fontFamily
+        self.textAlignment = (kind == .text || kind == .frame || kind == .card || kind == .codeBlock) ? .left : textAlignment
+        self.textVerticalAlignment = (kind == .card || kind == .codeBlock) ? .top : textVerticalAlignment
         self.textColor = textColor
         self.strokeColor = strokeColor
         self.fillColor = fillColor
@@ -460,6 +475,9 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         self.mindMapLevel = mindMapLevel
         self.isMindMapCollapsed = isMindMapCollapsed
         self.mindMapLayout = mindMapLayout
+        self.title = title
+        self.codeLanguage = codeLanguage
+        self.isCollapsed = isCollapsed
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -471,6 +489,7 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         case startBinding, endBinding, routing, startArrowHead, endArrowHead
         case tags, imageData, assetID, iconName, semanticRole, notes, linkURL
         case metadata, tableData, mindMapParentID, mindMapLevel, isMindMapCollapsed, mindMapLayout
+        case title, codeLanguage, isCollapsed
     }
 
     // Backward- & forward-compatible decoding for older and newer `.noda` files
@@ -483,10 +502,11 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
         fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 16
         isBold = try c.decodeIfPresent(Bool.self, forKey: .isBold) ?? false
-        fontFamily = (try? c.decodeIfPresent(TextFontFamily.self, forKey: .fontFamily)) ?? .auto
+        fontFamily = (try? c.decodeIfPresent(TextFontFamily.self, forKey: .fontFamily)) ?? (kind == .codeBlock ? .mono : .auto)
         textAlignment = (try? c.decodeIfPresent(TextHorizontalAlignment.self, forKey: .textAlignment))
-            ?? ((kind == .text || kind == .frame) ? .left : .center)
-        textVerticalAlignment = (try? c.decodeIfPresent(TextVerticalAlignment.self, forKey: .textVerticalAlignment)) ?? .middle
+            ?? ((kind == .text || kind == .frame || kind == .card || kind == .codeBlock) ? .left : .center)
+        textVerticalAlignment = (try? c.decodeIfPresent(TextVerticalAlignment.self, forKey: .textVerticalAlignment))
+            ?? ((kind == .card || kind == .codeBlock) ? .top : .middle)
         textColor = try c.decodeIfPresent(CanvasColor.self, forKey: .textColor)
         strokeColor = try c.decodeIfPresent(CanvasColor.self, forKey: .strokeColor) ?? .ink
         fillColor = try c.decodeIfPresent(CanvasColor.self, forKey: .fillColor) ?? .clear
@@ -526,6 +546,9 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         mindMapLevel = try c.decodeIfPresent(Int.self, forKey: .mindMapLevel) ?? 0
         isMindMapCollapsed = try c.decodeIfPresent(Bool.self, forKey: .isMindMapCollapsed) ?? false
         mindMapLayout = (try? c.decodeIfPresent(MindMapLayoutStyle.self, forKey: .mindMapLayout)) ?? nil
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        codeLanguage = try c.decodeIfPresent(String.self, forKey: .codeLanguage)
+        isCollapsed = try c.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -576,6 +599,11 @@ public struct CanvasElement: Codable, Hashable, Sendable, Identifiable {
         try c.encode(mindMapLevel, forKey: .mindMapLevel)
         try c.encode(isMindMapCollapsed, forKey: .isMindMapCollapsed)
         try c.encodeIfPresent(mindMapLayout, forKey: .mindMapLayout)
+        try c.encodeIfPresent(title, forKey: .title)
+        try c.encodeIfPresent(codeLanguage, forKey: .codeLanguage)
+        if isCollapsed {
+            try c.encode(isCollapsed, forKey: .isCollapsed)
+        }
     }
 
     public var boundingBox: Rect2D {
