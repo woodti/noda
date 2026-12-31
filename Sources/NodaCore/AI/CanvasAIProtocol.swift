@@ -251,11 +251,18 @@ public enum CanvasAIProtocol {
                 )
             } else if el.kind != .freehand {
                 let b = el.frame.standardized
+                let semanticText: String
+                if el.kind == .card || el.kind == .codeBlock {
+                    let prefix = [el.title, el.codeLanguage.map { "[\($0)]" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+                    semanticText = prefix.isEmpty ? el.text : (el.text.isEmpty ? prefix : "\(prefix)\n\(el.text)")
+                } else {
+                    semanticText = el.text
+                }
                 semanticNodes.append(
                     SemanticNode(
                         ref: ref,
                         kind: el.kind.rawValue,
-                        text: el.text,
+                        text: semanticText,
                         role: el.semanticRole?.rawValue,
                         x: Int(b.x.rounded()),
                         y: Int(b.y.rounded()),

@@ -39,7 +39,7 @@ public enum ExcalidrawCodec {
         for element in document.sortedElements {
             let exType: String
             switch element.kind {
-            case .rectangle, .roundedRectangle, .stickyNote, .frame, .database, .image, .mindMapNode, .table:
+            case .rectangle, .roundedRectangle, .stickyNote, .frame, .database, .image, .mindMapNode, .table, .card, .codeBlock:
                 exType = "rectangle"
             case .ellipse:
                 exType = "ellipse"
